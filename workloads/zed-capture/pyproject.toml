@@ -10,9 +10,9 @@ requires-python = ">=3.13, <3.14"
 # wheel matching the installed SDK version. It is installed at Docker build time inside
 # the Stereolabs base image — see zed/Dockerfile.
 dependencies = [
-    # Exact pins, both at the same placeframe run id: the 2.0 dev line.
-    "placeframe-common==2.0.0.dev1428",
-    "placeframe-core==2.0.0.dev1428",
+    # Both placeframe packages resolve at the same commit SHA, pinned in [tool.uv.sources].
+    "placeframe-common",
+    "placeframe-core",
     "scipy>=1.16.1",
     "uvicorn>=0.35.0",
     "litestar>=2.19.0",
@@ -20,6 +20,10 @@ dependencies = [
     "pillow>=12.1.0",
     "pydantic>=2.0.0",
 ]
+
+[tool.uv.sources]
+placeframe-common = { git = "https://github.com/outernet-foundation/placeframe.git", subdirectory = "packages/python/common", rev = "d66147f1c7e3c249b05dd07bfa42387a82d7af4b" }
+placeframe-core = { git = "https://github.com/outernet-foundation/placeframe.git", subdirectory = "packages/python/core", rev = "d66147f1c7e3c249b05dd07bfa42387a82d7af4b" }
 
 [dependency-groups]
 dev = ["scipy-stubs"]

@@ -330,17 +330,13 @@ wheels = [
 
 [[packages]]
 name = "placeframe-common"
-version = "2.0.0.dev1428"
-index = "https://pypi.org/simple"
-sdist = { url = "https://files.pythonhosted.org/packages/d3/6f/9ee62a86f9a4719ee55c07166777fcf5e6ebac8b7715821710e8d02e8a34/placeframe_common-2.0.0.dev1428.tar.gz", upload-time = 2026-11-23T03:56:45Z, size = 6928, hashes = { sha256 = "b09622910163bc60aa2be4e414888a71a3c83112b7d594c3f4d11e683db00121" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/92/3e/1d95b0d751cf84fa1abb820b526e9118b7bca1ff50a3cc9c87d42e6efe5c/placeframe_common-2.0.0.dev1428-py3-none-any.whl", upload-time = 2026-11-23T03:56:45Z, size = 7520, hashes = { sha256 = "ad621851c00472d1d969a6b81c125e3db8af22880c0a53907173bf75e59694c5" } }]
+version = "0.0.0.dev0"
+vcs = { type = "git", url = "https://github.com/outernet-foundation/placeframe.git", requested-revision = "d66147f1c7e3c249b05dd07bfa42387a82d7af4b", commit-id = "d66147f1c7e3c249b05dd07bfa42387a82d7af4b", subdirectory = "packages/python/common" }
 
 [[packages]]
 name = "placeframe-core"
-version = "2.0.0.dev1428"
-index = "https://pypi.org/simple"
-sdist = { url = "https://files.pythonhosted.org/packages/5c/2a/d5c8be234b8612a6583334f9ade3b4367b20f98adb2f6a7d1680cec88bfb/placeframe_core-2.0.0.dev1428.tar.gz", upload-time = 2026-11-23T03:56:49Z, size = 17297, hashes = { sha256 = "c4a5faab52ad408733f853cda3ec994428ed5dc9d421151190fc9f7f83c45d28" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/ed/82/f07e96a7c7cc710aaed9cb35cce1e814c112893f54e8f87c8b7a8395822f/placeframe_core-2.0.0.dev1428-py3-none-any.whl", upload-time = 2026-11-23T03:56:48Z, size = 16814, hashes = { sha256 = "819917019081f494bc06bf946d3c740fb03a684c930f34fa4cb75a99d9e01413" } }]
+version = "0.0.0.dev0"
+vcs = { type = "git", url = "https://github.com/outernet-foundation/placeframe.git", requested-revision = "d66147f1c7e3c249b05dd07bfa42387a82d7af4b", commit-id = "d66147f1c7e3c249b05dd07bfa42387a82d7af4b", subdirectory = "packages/python/core" }
 
 [[packages]]
 name = "polyfactory"
