@@ -817,23 +817,6 @@ namespace Placeframe.Client
                                                                     capture.hasLocalFiles.value = false;
                                                                 }
                                                             }
-                                                        }),
-                                                        LabeledButton(new LabeledButtonProps()
-                                                        {
-                                                            label = Observables.ObservableCombineValues(
-                                                                capture.status,
-                                                                capture.reconstruction,
-                                                                capture.clientProgress,
-                                                                capture.uploadBytesPerSecond,
-                                                                capture.clientUploadPhase,
-                                                                Observables.ObservableCombineValues(
-                                                                    capture.uploadQueuePosition,
-                                                                    capture.uploadQueueDepth,
-                                                                    (position, depth) => (position, depth)),
-                                                                CaptureStatusLabel
-                                                            ),
-                                                            interactable = capture.status.ObservableSelect(CaptureStatusIsActionable),
-                                                            onClick = () => OnCaptureActionClicked(capture)
                                                         })
                                                     )
                                                 }),
