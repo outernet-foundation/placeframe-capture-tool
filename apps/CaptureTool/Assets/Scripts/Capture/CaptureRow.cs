@@ -88,7 +88,7 @@ namespace Placeframe.Client
                     else if (capture.reconstruction.value?.Status == ReconstructionStatus.Succeeded)
                         CreateMap(capture).Forget();
                     else
-                        Retry(capture).Forget();
+                        Resume(capture).Forget();
                     break;
             }
         }
@@ -227,7 +227,7 @@ namespace Placeframe.Client
             }
         }
 
-        public static async UniTask Retry(CaptureState capture)
+        public static async UniTask Resume(CaptureState capture)
         {
             try
             {
