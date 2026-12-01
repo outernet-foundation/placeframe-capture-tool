@@ -583,6 +583,58 @@ namespace Placeframe.Client
             });
         }
 
+        public struct ConfirmDialogProps
+        {
+            public string title;
+            public Action onConfirm;
+        }
+
+        public static IControl ConfirmDialog(ConfirmDialogProps props)
+        {
+            return Dialog(new()
+            {
+                useBackground = Props.Value(true),
+                backgroundColor = Props.Value(elements.backgroundColor),
+                contentConstructor = dialog => Props.Value(SafeArea(new()
+                {
+                    children = Props.List(
+                        VerticalLayout(new()
+                        {
+                            childControlWidth = Props.Value(true),
+                            childControlHeight = Props.Value(true),
+                            childForceExpandWidth = Props.Value(true),
+                            spacing = Props.Value(30f),
+                            padding = Props.Value(new RectOffset(30, 30, 30, 30)),
+                            layout = Utility.FillParentProps(),
+                            children = Props.List(
+                                Title(new() { value = Props.Value(props.title) }),
+                                Row(new()
+                                {
+                                    childAlignment = Props.Value(TextAnchor.MiddleRight),
+                                    children = Props.List(
+                                        LabeledButton(new LabeledButtonProps()
+                                        {
+                                            label = Props.Value("Yes"),
+                                            onClick = () =>
+                                            {
+                                                props.onConfirm?.Invoke();
+                                                dialog.Dispose();
+                                            }
+                                        }),
+                                        LabeledButton(new LabeledButtonProps()
+                                        {
+                                            label = Props.Value("No"),
+                                            onClick = dialog.Dispose
+                                        })
+                                    )
+                                })
+                            )
+                        })
+                    )
+                }))
+            });
+        }
+
         public static IControl SelectValidationTargetDialog(SelectValidationTargetProps props = default)
         {
             return Dialog(new()
