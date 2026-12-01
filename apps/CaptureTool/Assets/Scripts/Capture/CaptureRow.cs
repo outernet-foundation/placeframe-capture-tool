@@ -6,6 +6,8 @@ using Cysharp.Threading.Tasks;
 
 using UnityEngine;
 
+using UnityEngine.Events;
+
 using TMPro;
 
 using FofX.Stateful;
@@ -29,7 +31,7 @@ namespace Placeframe.Client
 {
     public static partial class UIElements
     {
-        public static string CaptureStatusLabel(
+        public static string CaptureStatusText(
             CaptureUploadStatus status,
             ReconstructionReadWithQueue reconstruction,
             float? clientProgress,
@@ -38,14 +40,18 @@ namespace Placeframe.Client
             (int? position, int? depth) uploadQueue) =>
             status switch
             {
-                CaptureUploadStatus.NotUploaded => "Upload",
-                CaptureUploadStatus.Queued => $"Upload Queued{UploadQueuedSuffix(uploadQueue.position, uploadQueue.depth)}",
-                CaptureUploadStatus.Uploading => UploadPhaseLabel(clientUploadPhase) + ClientProgressSuffix(clientProgress) + UploadSpeedSuffix(uploadBytesPerSecond),
-                CaptureUploadStatus.ReconstructionNotStarted => "Reconstruct",
+                CaptureUploadStatus.NotUploaded => "Not uploaded",
+                CaptureUploadStatus.Queued => $"Upload queued{UploadQueuedSuffix(uploadQueue.position, uploadQueue.depth)}",
+                CaptureUploadStatus.Uploading =>
+                    $"{UploadPhaseLabel(clientUploadPhase)}{ClientProgressSuffix(clientProgress)}{UploadSpeedSuffix(uploadBytesPerSecond)}",
+                CaptureUploadStatus.UploadFailed => "Upload failed",
+                CaptureUploadStatus.ReconstructionNotStarted => "Uploaded",
                 CaptureUploadStatus.Reconstructing => ReconstructingPhaseLabel(reconstruction),
-                CaptureUploadStatus.Uploaded => "Create Map",
-                CaptureUploadStatus.MapCreated => "Map Created",
-                CaptureUploadStatus.Failed => "Retry",
+                CaptureUploadStatus.Paused => $"Paused{ProgressSuffix(reconstruction)}",
+                CaptureUploadStatus.ReconstructionFailed =>
+                    reconstruction == null ? "Failed" : $"Failed (attempt {reconstruction.ErrorCount + 1}/5)",
+                CaptureUploadStatus.Uploaded => "Reconstruction complete",
+                CaptureUploadStatus.MapCreated => "Map created",
                 _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
             };
 
@@ -61,36 +67,110 @@ namespace Placeframe.Client
         private static string UploadSpeedSuffix(double? uploadBytesPerSecond) =>
             " · " + ByteFormatting.FormatBytesPerSecond(uploadBytesPerSecond is double bps && bps > 0 ? (long)bps : 0);
 
-        public static bool CaptureStatusIsActionable(CaptureUploadStatus status) =>
-            status == CaptureUploadStatus.NotUploaded
-            || status == CaptureUploadStatus.ReconstructionNotStarted
-            || status == CaptureUploadStatus.Uploaded
-            || status == CaptureUploadStatus.Failed;
-
-        public static void OnCaptureActionClicked(CaptureState capture)
+        private static void RebuildVerbButtons(CaptureState capture, ObservableList<IControl> buttons, CaptureUploadStatus status)
         {
-            switch (capture.status.value)
+            foreach (var button in buttons)
+                button.Dispose();
+            buttons.Clear();
+            foreach (var (label, onClick) in status switch
             {
-                case CaptureUploadStatus.NotUploaded:
-                    CaptureController.EnqueueUpload(capture).Forget();
-                    break;
-                case CaptureUploadStatus.ReconstructionNotStarted:
-                    Reconstruct(capture).Forget();
-                    break;
-                case CaptureUploadStatus.Uploaded:
-                    CreateMap(capture).Forget();
-                    break;
-                case CaptureUploadStatus.Failed:
-                    if (!capture.serverCaptureExists.value)
-                        CaptureController.EnqueueUpload(capture).Forget();
-                    else if (capture.reconstruction.value == null)
-                        Reconstruct(capture).Forget();
-                    else if (capture.reconstruction.value?.Status == ReconstructionStatus.Succeeded)
-                        CreateMap(capture).Forget();
-                    else
-                        Resume(capture).Forget();
-                    break;
-            }
+                CaptureUploadStatus.NotUploaded => new (string, UnityAction)[]
+                {
+                    ("Upload", () => CaptureController.EnqueueUpload(capture).Forget()),
+                },
+                CaptureUploadStatus.Queued or CaptureUploadStatus.Uploading => new (string, UnityAction)[]
+                {
+                    (
+                        "Cancel Upload",
+                        () => ConfirmDialog(new ConfirmDialogProps()
+                        {
+                            title = "Cancel Upload",
+                            onConfirm = () => CaptureController.CancelUpload(capture.id)
+                        })
+                    ),
+                },
+                CaptureUploadStatus.UploadFailed => new (string, UnityAction)[]
+                {
+                    ("Retry Upload", () => CaptureController.EnqueueUpload(capture).Forget()),
+                },
+                CaptureUploadStatus.ReconstructionNotStarted => new (string, UnityAction)[]
+                {
+                    ("Reconstruct", () => Reconstruct(capture).Forget()),
+                    (
+                        "Delete Capture",
+                        () => ConfirmDialog(new ConfirmDialogProps()
+                        {
+                            title = "Delete Capture",
+                            onConfirm = () => DeleteCapture(capture).Forget()
+                        })
+                    ),
+                },
+                CaptureUploadStatus.Reconstructing => new (string, UnityAction)[]
+                {
+                    ("Pause", () => Pause(capture).Forget()),
+                    (
+                        "Cancel Reconstruction",
+                        () => ConfirmDialog(new ConfirmDialogProps()
+                        {
+                            title = "Cancel Reconstruction",
+                            onConfirm = () => DeleteReconstruction(capture).Forget()
+                        })
+                    ),
+                },
+                CaptureUploadStatus.Paused => new (string, UnityAction)[]
+                {
+                    ("Resume", () => Resume(capture).Forget()),
+                    (
+                        "Cancel Reconstruction",
+                        () => ConfirmDialog(new ConfirmDialogProps()
+                        {
+                            title = "Cancel Reconstruction",
+                            onConfirm = () => DeleteReconstruction(capture).Forget()
+                        })
+                    ),
+                },
+                CaptureUploadStatus.ReconstructionFailed => new (string, UnityAction)[]
+                {
+                    ("Retry Reconstruction", () => Resume(capture).Forget()),
+                    (
+                        "Cancel Reconstruction",
+                        () => ConfirmDialog(new ConfirmDialogProps()
+                        {
+                            title = "Cancel Reconstruction",
+                            onConfirm = () => DeleteReconstruction(capture).Forget()
+                        })
+                    ),
+                },
+                CaptureUploadStatus.Uploaded => new (string, UnityAction)[]
+                {
+                    ("Create Map", () => CreateMap(capture).Forget()),
+                    (
+                        "Delete Reconstruction",
+                        () => ConfirmDialog(new ConfirmDialogProps()
+                        {
+                            title = "Delete Reconstruction",
+                            onConfirm = () => DeleteReconstruction(capture).Forget()
+                        })
+                    ),
+                },
+                CaptureUploadStatus.MapCreated => new (string, UnityAction)[]
+                {
+                    (
+                        "Delete Map",
+                        () => ConfirmDialog(new ConfirmDialogProps()
+                        {
+                            title = "Delete Map",
+                            onConfirm = () => DeleteMap(capture).Forget()
+                        })
+                    ),
+                },
+                _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
+            })
+                buttons.Add(LabeledButton(new LabeledButtonProps()
+                {
+                    label = Props.Value(label),
+                    onClick = onClick
+                }));
         }
 
         private static readonly TimeSpan UploadCheckpointInterval = TimeSpan.FromSeconds(30);
@@ -234,12 +314,24 @@ namespace Placeframe.Client
                 var reconstruction = await VisualPositioningSystem.Api
                     .ResumeReconstructionAsync(capture.reconstruction.value.Id);
                 capture.reconstruction.value = reconstruction;
-                capture.clientPhase.value = CaptureClientPhase.Idle;
             }
-            catch
+            catch (Exception exception)
             {
-                capture.clientPhase.value = CaptureClientPhase.Failed;
-                throw;
+                Log.Info(LogGroup.Capture, exception, "Resume failed capture={CaptureId}", capture.id);
+            }
+        }
+
+        public static async UniTask Pause(CaptureState capture)
+        {
+            try
+            {
+                var reconstruction = await VisualPositioningSystem.Api
+                    .PauseReconstructionAsync(capture.reconstruction.value.Id);
+                capture.reconstruction.value = reconstruction;
+            }
+            catch (Exception exception)
+            {
+                Log.Info(LogGroup.Capture, exception, "Pause failed capture={CaptureId}", capture.id);
             }
         }
 
@@ -262,6 +354,52 @@ namespace Placeframe.Client
             }
         }
 
+        public static async UniTask DeleteReconstruction(CaptureState capture)
+        {
+            try
+            {
+                await VisualPositioningSystem.Api.DeleteReconstructionAsync(capture.reconstruction.value.Id);
+                capture.reconstruction.value = null;
+            }
+            catch (Exception exception)
+            {
+                Log.Info(LogGroup.Capture, exception, "DeleteReconstruction failed capture={CaptureId}", capture.id);
+            }
+        }
+
+        public static async UniTask DeleteCapture(CaptureState capture)
+        {
+            try
+            {
+                await VisualPositioningSystem.Api.DeleteCaptureSessionAsync(capture.id);
+
+                if (capture.hasLocalFiles.value)
+                {
+                    capture.serverCaptureExists.value = false;
+                    return;
+                }
+
+                App.state.captures.Remove(capture.id);
+            }
+            catch (Exception exception)
+            {
+                Log.Info(LogGroup.Capture, exception, "DeleteCapture failed capture={CaptureId}", capture.id);
+            }
+        }
+
+        public static async UniTask DeleteMap(CaptureState capture)
+        {
+            try
+            {
+                await VisualPositioningSystem.Api.DeleteLocalizationMapAsync(capture.localizationMapId.value);
+                capture.localizationMapId.value = Guid.Empty;
+            }
+            catch (Exception exception)
+            {
+                Log.Info(LogGroup.Capture, exception, "DeleteMap failed capture={CaptureId}", capture.id);
+            }
+        }
+
         private static UniTask<ReconstructionReadWithQueue> CreateReconstruction(Guid captureId) =>
             VisualPositioningSystem.Api
                 .CreateReconstructionAsync(new ReconstructionCreateWithOptions(new ReconstructionCreate(captureId)))
@@ -270,26 +408,33 @@ namespace Placeframe.Client
         private static string ReconstructingPhaseLabel(ReconstructionReadWithQueue reconstruction)
         {
             if (reconstruction == null)
-                return "Reconstruction Queued";
+                return "Reconstruction queued";
 
             return reconstruction.Status switch
             {
-                ReconstructionStatus.Queued => $"Reconstruction Queued{QueuedSuffix(reconstruction)}",
-                ReconstructionStatus.ExtractingFeatures => $"Extracting features{ProgressSuffix(reconstruction)}",
-                ReconstructionStatus.MatchingFeatures => $"Matching features{ProgressSuffix(reconstruction)}",
-                ReconstructionStatus.VerifyingGeometry => $"Verifying geometry{ProgressSuffix(reconstruction)}",
-                ReconstructionStatus.Reconstructing => $"Reconstructing{ProgressSuffix(reconstruction)}{AttemptSuffix(reconstruction)}",
-                ReconstructionStatus.TrainingOpqMatrix => "Training index",
-                ReconstructionStatus.TrainingProductQuantizer => "Training index",
+                ReconstructionStatus.Queued => $"Reconstruction queued{QueuedSuffix(reconstruction)}",
+                ReconstructionStatus.Working => reconstruction.Phase switch
+                {
+                    ReconstructionPhase.ExtractingFeatures => $"Extracting features{ProgressSuffix(reconstruction)}",
+                    ReconstructionPhase.TrainingOpqMatrix => "Training index",
+                    ReconstructionPhase.TrainingProductQuantizer => "Training index",
+                    ReconstructionPhase.MatchingFeatures => $"Matching features{ProgressSuffix(reconstruction)}",
+                    ReconstructionPhase.VerifyingGeometry => $"Verifying geometry{ProgressSuffix(reconstruction)}",
+                    ReconstructionPhase.Reconstructing => $"Reconstructing{ProgressSuffix(reconstruction)}{AttemptSuffix(reconstruction)}",
+                    null => "Working",
+                    _ => throw new ArgumentOutOfRangeException(nameof(reconstruction.Phase), reconstruction.Phase, null)
+                },
                 ReconstructionStatus.Succeeded => "Finalizing",
                 ReconstructionStatus.Failed => "Failed",
-                ReconstructionStatus.Paused => "Paused",
+                ReconstructionStatus.Paused => $"Paused{ProgressSuffix(reconstruction)}",
                 _ => throw new ArgumentOutOfRangeException(nameof(reconstruction.Status), reconstruction.Status, null)
             };
         }
 
         private static string ProgressSuffix(ReconstructionReadWithQueue reconstruction) =>
-            reconstruction.ProgressTotal == null ? "" : $" [{reconstruction.ProgressCurrent}/{reconstruction.ProgressTotal}]";
+            reconstruction == null || reconstruction.ProgressTotal == null
+                ? ""
+                : $" [{reconstruction.ProgressCurrent}/{reconstruction.ProgressTotal}]";
 
         private static string QueuedSuffix(ReconstructionReadWithQueue reconstruction) =>
             reconstruction.QueuePosition == null || reconstruction.QueueDepth == null
@@ -301,6 +446,21 @@ namespace Placeframe.Client
 
         public static IControl CaptureRow(CaptureState capture)
         {
+            var buttons = new ObservableList<IControl>();
+            var statusSubscription = capture.status.Subscribe(
+                status => RebuildVerbButtons(capture, buttons, status));
+            var control = Columns(new()
+            {
+                spacing = Props.Value(30f),
+                layout = new()
+                {
+                    flexibleWidth = Props.Value(1f),
+                    minHeight = Props.Value(75f),
+                },
+                columns = buttons
+            });
+            control.AddBinding(statusSubscription);
+
             return VerticalLayout(new()
             {
                 childControlWidth = Props.Value(true),
@@ -397,30 +557,28 @@ namespace Placeframe.Client
                             }
                         })
                     }),
-                    Row(new()
+                    Text(new TextProps()
                     {
                         layout = new() { flexibleWidth = Props.Value(1f) },
-                        childAlignment = Props.Value(TextAnchor.MiddleRight),
-                        children = Props.List(
-                            LabeledButton(new LabeledButtonProps()
-                            {
-                                label = Observables.ObservableCombineValues(
-                                    capture.status,
-                                    capture.reconstruction,
-                                    capture.clientProgress,
-                                    capture.uploadBytesPerSecond,
-                                    capture.clientUploadPhase,
-                                    Observables.ObservableCombineValues(
-                                        capture.uploadQueuePosition,
-                                        capture.uploadQueueDepth,
-                                        (position, depth) => (position, depth)),
-                                    CaptureStatusLabel
-                                ),
-                                interactable = capture.status.ObservableSelect(CaptureStatusIsActionable),
-                                onClick = () => OnCaptureActionClicked(capture)
-                            })
-                        )
-                    })
+                        value = Observables.ObservableCombineValues(
+                            capture.status,
+                            capture.reconstruction,
+                            capture.clientProgress,
+                            capture.uploadBytesPerSecond,
+                            capture.clientUploadPhase,
+                            Observables.ObservableCombineValues(
+                                capture.uploadQueuePosition,
+                                capture.uploadQueueDepth,
+                                (position, depth) => (position, depth)),
+                            CaptureStatusText
+                        ),
+                        style = new TextStyleProps()
+                        {
+                            verticalAlignment = Props.Value(VerticalAlignmentOptions.Capline),
+                            horizontalAlignment = Props.Value(HorizontalAlignmentOptions.Right)
+                        }
+                    }),
+                    control
                 )
             });
         }
