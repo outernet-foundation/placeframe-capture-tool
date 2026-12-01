@@ -747,7 +747,8 @@ namespace Placeframe.Client
                                                                         status == CaptureUploadStatus.ReconstructionNotStarted ||
                                                                         status == CaptureUploadStatus.Uploaded ||
                                                                         status == CaptureUploadStatus.MapCreated ||
-                                                                        status == CaptureUploadStatus.Failed
+                                                                        status == CaptureUploadStatus.UploadFailed ||
+                                                                        status == CaptureUploadStatus.ReconstructionFailed
                                                                     )
                                                             ),
                                                             onClick = () =>
