@@ -417,19 +417,54 @@ namespace Placeframe.Client
             });
         }
 
+        private const float LocalizerStartingGraceSeconds = 15f;
+
         public static IControl ValidationUI()
         {
             var metricsDialogOpen = new ObservableValue<bool>(false);
             var lockupHealth = new ObservableValue<FilterHealth>(FilterHealth.Snapshot());
+            var localizerStartingVisible = new ObservableValue<bool>(false);
+            var localizerStartingText = new ObservableValue<string>("");
+            var lastLocalizerStartingAt = float.NegativeInfinity;
+            var lastLocalizerRetryAfterSeconds = 0;
             var lockupTick = Observable
                 .EveryUpdate(UnityFrameProvider.Update)
-                .Subscribe(_ => lockupHealth.value = FilterHealth.Snapshot());
+                .Subscribe(_ =>
+                {
+                    var health = FilterHealth.Snapshot();
+                    lockupHealth.value = health;
+                    var localizerStarting = health.LocalizerUnavailable && health.RetryAfterSeconds != null;
+
+                    if (localizerStarting)
+                    {
+                        lastLocalizerStartingAt = Time.realtimeSinceStartup;
+                        lastLocalizerRetryAfterSeconds = health.RetryAfterSeconds.Value;
+                        localizerStartingText.value =
+                            $"Localization unavailable, localizer starting (~{lastLocalizerRetryAfterSeconds}s)";
+                    }
+
+                    localizerStartingVisible.value = localizerStarting
+                        || Time.realtimeSinceStartup - lastLocalizerStartingAt < LocalizerStartingGraceSeconds;
+                });
             IControl selectValidationTargetDialog = default;
 
             var control = Control("Validation UI", new()
             {
                 layout = Utility.FillParentProps(),
                 children = Props.List(
+                    Text(new()
+                    {
+                        value = localizerStartingText,
+                        element = new() { active = localizerStartingVisible },
+                        layout = new()
+                        {
+                            pivot = Props.Value(new Vector2(0.5f, 0)),
+                            anchorMin = Props.Value(new Vector2(0.5f, 0)),
+                            anchorMax = Props.Value(new Vector2(0.5f, 0)),
+                            anchoredPosition = Props.Value(new Vector2(0, 430)),
+                            sizeDelta = Props.Value(new Vector2(785, 60))
+                        }
+                    }),
                     LocalizationMetricsDialog(new()
                     {
                         element = new() { active = metricsDialogOpen },
