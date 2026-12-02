@@ -161,6 +161,8 @@ namespace Placeframe.Client
         internal const string ProgressProperty = "Placeframe.UploadProgress";
 
         private const int CopyChunkBytes = 64 * 1024;
+        private const int ResponseHeaderTimeoutMs = 15_000;
+        private const int StreamStallTimeoutMs = 30_000;
 
         private static readonly HashSet<string> ResponseContentHeaderNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -188,7 +190,7 @@ namespace Placeframe.Client
             if (progress != null && content != null)
                 content = await BufferForProgressAsync(content, progress, cancellationToken).ConfigureAwait(false);
 
-            var webRequest = CreateWebRequest(request, content);
+            var webRequest = CreateWebRequest(request, content, progress != null);
             using (cancellationToken.Register(() => webRequest.Abort()))
             {
                 if (content != null)
@@ -241,15 +243,17 @@ namespace Placeframe.Client
             return buffered;
         }
 
-        private static HttpWebRequest CreateWebRequest(HttpRequestMessage request, HttpContent content)
+        private static HttpWebRequest CreateWebRequest(HttpRequestMessage request, HttpContent content, bool isUpload)
         {
             var webRequest = (HttpWebRequest)WebRequest.Create(request.RequestUri);
             webRequest.Method = request.Method.Method;
             webRequest.AllowWriteStreamBuffering = false;
             webRequest.AllowAutoRedirect = true;
-            // Leave per-request timeouts infinite because HttpClient.Timeout governs end to end
-            webRequest.Timeout = Timeout.Infinite;
-            webRequest.ReadWriteTimeout = Timeout.Infinite;
+            // Uploads are long by design and governed by progress reporting, the upload foreground
+            // service, and cancellation; every other request gets a response-header deadline and a
+            // stream-stall deadline so a silently dead connection fails in seconds.
+            webRequest.Timeout = isUpload ? Timeout.Infinite : ResponseHeaderTimeoutMs;
+            webRequest.ReadWriteTimeout = isUpload ? Timeout.Infinite : StreamStallTimeoutMs;
 
             foreach (var header in request.Headers)
             {
