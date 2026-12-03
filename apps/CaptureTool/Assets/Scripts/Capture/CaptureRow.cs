@@ -415,6 +415,7 @@ namespace Placeframe.Client
                 ReconstructionStatus.Queued => $"Reconstruction queued{QueuedSuffix(reconstruction)}",
                 ReconstructionStatus.Working => reconstruction.Phase switch
                 {
+                    ReconstructionPhase.CanonicalizingImages => $"Preparing images{ProgressSuffix(reconstruction)}",
                     ReconstructionPhase.ExtractingFeatures => $"Extracting features{ProgressSuffix(reconstruction)}",
                     ReconstructionPhase.TrainingOpqMatrix => "Training index",
                     ReconstructionPhase.TrainingProductQuantizer => "Training index",
