@@ -632,7 +632,7 @@
       "url": "https://registry.npmjs.org"
     },
     "org.outernet.placeframe": {
-      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/unity/Placeframe/Assets/Package/Core#d66147f1c7e3c249b05dd07bfa42387a82d7af4b",
+      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/unity/Placeframe/Assets/Package/Core#82fa4f75d066f72b69a0e42e160ee5561d9d52cb",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -647,10 +647,10 @@
         "org.nuget.polly": "8.8.0",
         "org.nuget.r3": "1.2.9"
       },
-      "hash": "d66147f1c7e3c249b05dd07bfa42387a82d7af4b"
+      "hash": "82fa4f75d066f72b69a0e42e160ee5561d9d52cb"
     },
     "org.outernet.placeframe.apiclient": {
-      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/generated/csharp/api-client/src/PlaceframeApiClient#d66147f1c7e3c249b05dd07bfa42387a82d7af4b",
+      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/generated/csharp/api-client/src/PlaceframeApiClient#82fa4f75d066f72b69a0e42e160ee5561d9d52cb",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -658,10 +658,10 @@
         "org.nuget.polly": "8.1.0",
         "org.nuget.jsonsubtypes": "2.0.1"
       },
-      "hash": "d66147f1c7e3c249b05dd07bfa42387a82d7af4b"
+      "hash": "82fa4f75d066f72b69a0e42e160ee5561d9d52cb"
     },
     "org.outernet.placeframe.arfoundation": {
-      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/unity/Placeframe/Assets/Package/ARFoundation#d66147f1c7e3c249b05dd07bfa42387a82d7af4b",
+      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/unity/Placeframe/Assets/Package/ARFoundation#82fa4f75d066f72b69a0e42e160ee5561d9d52cb",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -671,16 +671,16 @@
         "com.unity.xr.arfoundation": "6.0.6",
         "org.nuget.r3": "1.2.9"
       },
-      "hash": "d66147f1c7e3c249b05dd07bfa42387a82d7af4b"
+      "hash": "82fa4f75d066f72b69a0e42e160ee5561d9d52cb"
     },
     "org.outernet.placeframe.auth": {
-      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/unity/Placeframe/Assets/Package/Auth#d66147f1c7e3c249b05dd07bfa42387a82d7af4b",
+      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/unity/Placeframe/Assets/Package/Auth#82fa4f75d066f72b69a0e42e160ee5561d9d52cb",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.cysharp.unitask": "2.5.10"
       },
-      "hash": "d66147f1c7e3c249b05dd07bfa42387a82d7af4b"
+      "hash": "82fa4f75d066f72b69a0e42e160ee5561d9d52cb"
     },
     "org.outernet.placeframe.zedcaptureclient": {
       "version": "file:../../../packages/generated/csharp/zed-capture-client/src/PlaceframeZedCaptureClient",

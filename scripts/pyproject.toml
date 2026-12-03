@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-placeframe-common = { git = "https://github.com/outernet-foundation/placeframe.git", subdirectory = "packages/python/common", rev = "d66147f1c7e3c249b05dd07bfa42387a82d7af4b" }
+placeframe-common = { git = "https://github.com/outernet-foundation/placeframe.git", subdirectory = "packages/python/common", rev = "82fa4f75d066f72b69a0e42e160ee5561d9d52cb" }
 
 [build-system]
 requires = ["hatchling"]
