@@ -222,7 +222,7 @@ namespace Placeframe.Client
             try
             {
                 var reconstruction = await VisualPositioningSystem.Api
-                    .RetryReconstructionAsync(capture.reconstruction.value.Id);
+                    .ResumeReconstructionAsync(capture.reconstruction.value.Id);
                 capture.reconstruction.value = reconstruction;
                 capture.clientPhase.value = CaptureClientPhase.Idle;
             }
@@ -254,7 +254,7 @@ namespace Placeframe.Client
 
         private static UniTask<ReconstructionReadWithQueue> CreateReconstruction(Guid captureId) =>
             VisualPositioningSystem.Api
-                .CreateReconstructionAsync(new ReconstructionCreateWithOptions(new ReconstructionCreate { CaptureSessionId = captureId }))
+                .CreateReconstructionAsync(new ReconstructionCreateWithOptions(new ReconstructionCreate(captureId)))
                 .AsUniTask();
 
         private static string ReconstructingPhaseLabel(ReconstructionReadWithQueue reconstruction)
@@ -273,7 +273,7 @@ namespace Placeframe.Client
                 ReconstructionStatus.TrainingProductQuantizer => "Training index",
                 ReconstructionStatus.Succeeded => "Finalizing",
                 ReconstructionStatus.Failed => "Failed",
-                ReconstructionStatus.Cancelled => "Cancelled",
+                ReconstructionStatus.Paused => "Paused",
                 _ => throw new ArgumentOutOfRangeException(nameof(reconstruction.Status), reconstruction.Status, null)
             };
         }

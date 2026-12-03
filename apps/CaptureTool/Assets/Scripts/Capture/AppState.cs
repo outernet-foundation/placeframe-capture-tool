@@ -209,8 +209,7 @@ namespace Placeframe.Client
                 switch (reconstruction.Status)
                 {
                     case ReconstructionStatus.Succeeded: return CaptureUploadStatus.Uploaded;
-                    case ReconstructionStatus.Failed:
-                    case ReconstructionStatus.Cancelled: return CaptureUploadStatus.Failed;
+                    case ReconstructionStatus.Failed: return CaptureUploadStatus.Failed;
                     default: return CaptureUploadStatus.Reconstructing;
                 }
             }
