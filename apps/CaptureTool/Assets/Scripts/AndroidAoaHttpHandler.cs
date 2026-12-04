@@ -129,7 +129,8 @@ namespace Placeframe.Client
             try
             {
                 var httpResponse = new HttpResponseMessage((HttpStatusCode)AoaJni.StatusCode(result));
-                httpResponse.Content = new StreamContent(new JavaInputStreamWrapper(response, bodyStream, cancellationToken));
+                httpResponse.Content = new StreamContent(
+                    new JavaInputStreamWrapper(response, bodyStream, cancellationToken, AoaJni.ReadChunk, AoaJni.CloseResponse));
                 for (int i = 0; i < names.Length; i++)
                 {
                     if (names[i] == null) continue;
@@ -154,57 +155,6 @@ namespace Placeframe.Client
         {
             if (response == null) return;
             try { AoaJni.CloseResponse(response); } catch { }
-        }
-
-        // okhttp ResponseBody.byteStream() is not safe to call repeatedly
-        // (each call wraps the source in a fresh InputStream that races on
-        // shared state) — the Java side extracts it once into bodyStream.
-        private sealed class JavaInputStreamWrapper : Stream
-        {
-            private readonly AndroidJavaObject response;
-            private readonly AndroidJavaObject bodyStream;
-            private readonly CancellationToken cancellationToken;
-            private bool disposed;
-
-            public JavaInputStreamWrapper(AndroidJavaObject response, AndroidJavaObject bodyStream, CancellationToken cancellationToken)
-            {
-                this.response = response;
-                this.bodyStream = bodyStream;
-                this.cancellationToken = cancellationToken;
-            }
-
-            public override bool CanRead => !disposed;
-            public override bool CanSeek => false;
-            public override bool CanWrite => false;
-            public override long Length => throw new NotSupportedException();
-            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-            public override void Flush() { }
-            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-            public override void SetLength(long value) => throw new NotSupportedException();
-            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-            public override int Read(byte[] buffer, int offset, int count)
-            {
-                if (disposed) throw new ObjectDisposedException(nameof(JavaInputStreamWrapper));
-                if (bodyStream == null) return 0;
-                cancellationToken.ThrowIfCancellationRequested();
-                AndroidJNI.AttachCurrentThread();
-
-                byte[] chunk = AoaJni.ReadChunk(bodyStream, count);
-                if (chunk == null || chunk.Length == 0) return 0;
-                Buffer.BlockCopy(chunk, 0, buffer, offset, chunk.Length);
-                return chunk.Length;
-            }
-
-            protected override void Dispose(bool disposing)
-            {
-                if (disposed) return;
-                disposed = true;
-                SafeCloseResponse(response);
-                response?.Dispose();
-                bodyStream?.Dispose();
-                base.Dispose(disposing);
-            }
         }
     }
 }
