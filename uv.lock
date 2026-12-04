@@ -675,7 +675,7 @@ dev = [
 [[package]]
 name = "placeframe-common"
 version = "0.0.0.dev0"
-source = { git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcommon&rev=16eddae86760744a8bdc7f206585ccfdb326b129#16eddae86760744a8bdc7f206585ccfdb326b129" }
+source = { git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcommon&rev=f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f#f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f" }
 dependencies = [
     { name = "boto3" },
     { name = "botocore" },
@@ -687,7 +687,7 @@ dependencies = [
 [[package]]
 name = "placeframe-core"
 version = "0.0.0.dev0"
-source = { git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcore&rev=16eddae86760744a8bdc7f206585ccfdb326b129#16eddae86760744a8bdc7f206585ccfdb326b129" }
+source = { git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcore&rev=f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f#f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f" }
 dependencies = [
     { name = "faiss-cpu" },
     { name = "h5py" },
@@ -990,7 +990,7 @@ dependencies = [
 requires-dist = [
     { name = "bashrun", specifier = ">=0.1.0" },
     { name = "boatyard", specifier = ">=0.7.1" },
-    { name = "placeframe-common", git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcommon&rev=16eddae86760744a8bdc7f206585ccfdb326b129" },
+    { name = "placeframe-common", git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcommon&rev=f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "typer", specifier = ">=0.15" },
 ]
@@ -1142,8 +1142,8 @@ requires-dist = [
     { name = "litestar", specifier = ">=2.19.0" },
     { name = "numpy", specifier = ">=2.4.0" },
     { name = "pillow", specifier = ">=12.1.0" },
-    { name = "placeframe-common", git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcommon&rev=16eddae86760744a8bdc7f206585ccfdb326b129" },
-    { name = "placeframe-core", git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcore&rev=16eddae86760744a8bdc7f206585ccfdb326b129" },
+    { name = "placeframe-common", git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcommon&rev=f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f" },
+    { name = "placeframe-core", git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcore&rev=f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f" },
     { name = "pydantic", specifier = ">=2.0.0" },
     { name = "scipy", specifier = ">=1.16.1" },
     { name = "uvicorn", specifier = ">=0.35.0" },

@@ -331,12 +331,12 @@ wheels = [
 [[packages]]
 name = "placeframe-common"
 version = "0.0.0.dev0"
-vcs = { type = "git", url = "https://github.com/outernet-foundation/placeframe.git", requested-revision = "16eddae86760744a8bdc7f206585ccfdb326b129", commit-id = "16eddae86760744a8bdc7f206585ccfdb326b129", subdirectory = "packages/python/common" }
+vcs = { type = "git", url = "https://github.com/outernet-foundation/placeframe.git", requested-revision = "f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f", commit-id = "f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f", subdirectory = "packages/python/common" }
 
 [[packages]]
 name = "placeframe-core"
 version = "0.0.0.dev0"
-vcs = { type = "git", url = "https://github.com/outernet-foundation/placeframe.git", requested-revision = "16eddae86760744a8bdc7f206585ccfdb326b129", commit-id = "16eddae86760744a8bdc7f206585ccfdb326b129", subdirectory = "packages/python/core" }
+vcs = { type = "git", url = "https://github.com/outernet-foundation/placeframe.git", requested-revision = "f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f", commit-id = "f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f", subdirectory = "packages/python/core" }
 
 [[packages]]
 name = "polyfactory"
