@@ -4,6 +4,7 @@ using UnityEngine.UI;
 namespace Placeframe.Client
 {
     [RequireComponent(typeof(RectTransform))]
+    [ExecuteAlways]
     public class ColumnsLayoutGroup : MonoBehaviour, ILayoutElement, ILayoutGroup
     {
         private RectTransform _rectTransform;
