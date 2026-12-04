@@ -47,11 +47,18 @@ namespace Placeframe.Client
         }
 
         // Every backend-bound HttpClient shares this transport chain (logging, upload progress
-        // tracking, actual socket); authorization handlers wrap it as the outermost layer.
+        // tracking, actual socket); authorization handlers wrap it as the outermost layer. On
+        // device the socket layer is the vendored-OkHttp JNI channel (platform TLS with session
+        // resumption, one multiplexed HTTP/2 connection, stale-connection retry); the editor and
+        // non-Android builds keep the Mono HttpWebRequest leaf, which has no JNI to delegate to.
         private static HttpMessageHandler CreateTransportHandler() =>
             new LoggingHttpHandler
             {
-                InnerHandler = new ProgressReportingHttpHandler()
+#if UNITY_ANDROID && !UNITY_EDITOR
+                InnerHandler = new AndroidInternetHttpHandler(),
+#else
+                InnerHandler = new ProgressReportingHttpHandler(),
+#endif
             };
 
         private static void HandleConnectRequestedChanged(IReadOnlyList<IStateOperation> args)
