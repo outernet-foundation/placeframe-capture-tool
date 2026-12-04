@@ -29,7 +29,7 @@ namespace Placeframe.Client
         public static IControl LabeledButton(LabeledButtonProps props = default)
         {
             props.labelStyle.horizontalAlignment = props.labelStyle.horizontalAlignment ?? Props.Value(HorizontalAlignmentOptions.Center);
-            props.labelStyle.verticalAlignment = props.labelStyle.verticalAlignment ?? Props.Value(VerticalAlignmentOptions.Capline);
+            props.labelStyle.verticalAlignment = props.labelStyle.verticalAlignment ?? Props.Value(VerticalAlignmentOptions.Middle);
             props.background.style.raycastPadding = props.background.style.raycastPadding ?? Props.Value(new Vector4(12, 12, 12, 12));
 
             return Button(new ButtonProps()
@@ -43,7 +43,8 @@ namespace Placeframe.Client
                     Text(new TextProps()
                     {
                         style = props.labelStyle,
-                        value = props.label
+                        value = props.label,
+                        layout = new() { minHeight = Props.Value(0f) }
                     })
                 )
             });
@@ -276,7 +277,6 @@ namespace Placeframe.Client
         {
             props.spacing = props.spacing ?? Props.Value(0f);
             ObservableList<IControl> columns = new ObservableList<IControl>();
-            float spacingValue = 0;
 
             var control = Control("Columns", new()
             {
@@ -285,40 +285,15 @@ namespace Placeframe.Client
                 children = columns // use the intermediary list so we can share the controls instead of generating duplicates
             });
 
-            Action layoutColumns = () =>
-            {
-                float step = 1f / columns.Count;
-
-                for (int i = 0; i < columns.Count; i++)
-                {
-                    var child = columns[i];
-                    child.rectTransform.anchorMin = new Vector2(step * i, 0);
-                    child.rectTransform.anchorMax = new Vector2(step * (i + 1), 1);
-
-                    child.rectTransform.offsetMin = new Vector2(Mathf.Lerp(0f, spacingValue, i * step), 0);
-                    child.rectTransform.offsetMax = new Vector2(Mathf.Lerp(-spacingValue, 0f, (i + 1) * step), 0);
-                }
-            };
+            var columnsLayout = control.gameObject.AddComponent<ColumnsLayoutGroup>();
 
             control.AddBinding(
                 props.columns?.Subscribe(
-                    onAdd: (index, x) =>
-                    {
-                        columns.Insert(index, x);
-                        layoutColumns();
-                    },
-                    onRemove: (index, x) =>
-                    {
-                        columns.RemoveAt(index);
-                        layoutColumns();
-                    }
+                    onAdd: (index, x) => columns.Insert(index, x),
+                    onRemove: (index, x) => columns.RemoveAt(index)
                 ),
                 props.spacing?.Subscribe(
-                    onNext: x =>
-                    {
-                        spacingValue = x;
-                        layoutColumns();
-                    }
+                    onNext: x => columnsLayout.spacing = x
                 )
             );
 

@@ -5,10 +5,13 @@ requires-python = ">=3.13"
 dependencies = [
     "bashrun>=0.1.0",
     "boatyard>=0.7.1",
-    "placeframe-common==2.0.0.dev1428",
+    "placeframe-common",
     "pyyaml>=6.0",
     "typer>=0.15",
 ]
+
+[tool.uv.sources]
+placeframe-common = { git = "https://github.com/outernet-foundation/placeframe.git", subdirectory = "packages/python/common", rev = "f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f" }
 
 [build-system]
 requires = ["hatchling"]

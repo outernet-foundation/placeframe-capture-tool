@@ -106,15 +106,17 @@ namespace Placeframe.Client
         private readonly byte[] _buffer;
         private readonly MemoryStream _fallback;
         private readonly UploadProgressTicker _ticker;
+        private readonly CancellationToken _cancellationToken;
         private int _filled;
 
-        public DrainingBuffer(long? total, UploadProgressTicker ticker)
+        public DrainingBuffer(long? total, UploadProgressTicker ticker, CancellationToken cancellationToken)
         {
             _buffer = total.HasValue && total.Value > 0 && total.Value <= int.MaxValue
                 ? new byte[total.Value]
                 : null;
             _fallback = _buffer == null ? new MemoryStream() : null;
             _ticker = ticker;
+            _cancellationToken = cancellationToken;
         }
 
         public byte[] ToArray() => _buffer ?? _fallback.ToArray();
@@ -137,6 +139,7 @@ namespace Placeframe.Client
 
         public override void Write(byte[] buffer, int offset, int count)
         {
+            _cancellationToken.ThrowIfCancellationRequested();
             if (_buffer != null)
             {
                 if (_filled + count > _buffer.Length)
@@ -158,6 +161,8 @@ namespace Placeframe.Client
         internal const string ProgressProperty = "Placeframe.UploadProgress";
 
         private const int CopyChunkBytes = 64 * 1024;
+        private const int ResponseHeaderTimeoutMs = 15_000;
+        private const int StreamStallTimeoutMs = 30_000;
 
         private static readonly HashSet<string> ResponseContentHeaderNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -185,7 +190,7 @@ namespace Placeframe.Client
             if (progress != null && content != null)
                 content = await BufferForProgressAsync(content, progress, cancellationToken).ConfigureAwait(false);
 
-            var webRequest = CreateWebRequest(request, content);
+            var webRequest = CreateWebRequest(request, content, progress != null);
             using (cancellationToken.Register(() => webRequest.Abort()))
             {
                 if (content != null)
@@ -220,7 +225,7 @@ namespace Placeframe.Client
         {
             var total = content.Headers.ContentLength;
             var ticker = new UploadProgressTicker(progress, total, UploadPhase.Draining);
-            using var drain = new DrainingBuffer(total, ticker);
+            using var drain = new DrainingBuffer(total, ticker, cancellationToken);
             await content.CopyToAsync(drain).ConfigureAwait(false);
             drain.VerifyComplete();
 
@@ -238,15 +243,17 @@ namespace Placeframe.Client
             return buffered;
         }
 
-        private static HttpWebRequest CreateWebRequest(HttpRequestMessage request, HttpContent content)
+        private static HttpWebRequest CreateWebRequest(HttpRequestMessage request, HttpContent content, bool isUpload)
         {
             var webRequest = (HttpWebRequest)WebRequest.Create(request.RequestUri);
             webRequest.Method = request.Method.Method;
             webRequest.AllowWriteStreamBuffering = false;
             webRequest.AllowAutoRedirect = true;
-            // Leave per-request timeouts infinite because HttpClient.Timeout governs end to end
-            webRequest.Timeout = Timeout.Infinite;
-            webRequest.ReadWriteTimeout = Timeout.Infinite;
+            // Uploads are long by design and governed by progress reporting, the upload foreground
+            // service, and cancellation; every other request gets a response-header deadline and a
+            // stream-stall deadline so a silently dead connection fails in seconds.
+            webRequest.Timeout = isUpload ? Timeout.Infinite : ResponseHeaderTimeoutMs;
+            webRequest.ReadWriteTimeout = isUpload ? Timeout.Infinite : StreamStallTimeoutMs;
 
             foreach (var header in request.Headers)
             {

@@ -632,55 +632,55 @@
       "url": "https://registry.npmjs.org"
     },
     "org.outernet.placeframe": {
-      "version": "2.0.0-dev.1428",
+      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/unity/Placeframe/Assets/Package/Core#f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f",
       "depth": 0,
-      "source": "registry",
+      "source": "git",
       "dependencies": {
-        "org.nuget.r3": "1.2.9",
-        "com.cysharp.r3": "1.2.9",
-        "org.nuget.polly": "8.8.0",
         "com.cysharp.unitask": "2.5.11",
-        "com.unity.mathematics": "1.3.2",
-        "org.nuget.sharpziplib": "1.4.2",
-        "com.unity.cloud.gltfast": "6.15.1",
+        "com.cysharp.r3": "1.2.9",
         "com.unity.xr.arfoundation": "6.0.6",
+        "com.unity.mathematics": "1.3.2",
+        "com.unity.cloud.gltfast": "6.15.1",
+        "org.outernet.placeframe.apiclient": "0.0.0+local",
         "org.nuget.mathnet.numerics": "5.0.0",
-        "org.outernet.placeframe.apiclient": "2.0.0-dev.1428"
+        "org.nuget.sharpziplib": "1.4.2",
+        "org.nuget.polly": "8.8.0",
+        "org.nuget.r3": "1.2.9"
       },
-      "url": "https://registry.npmjs.org"
+      "hash": "f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f"
     },
     "org.outernet.placeframe.apiclient": {
-      "version": "2.0.0-dev.1428",
-      "depth": 1,
-      "source": "registry",
+      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/generated/csharp/api-client/src/PlaceframeApiClient#f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f",
+      "depth": 0,
+      "source": "git",
       "dependencies": {
+        "com.unity.nuget.newtonsoft-json": "3.2.1",
         "org.nuget.polly": "8.1.0",
-        "org.nuget.jsonsubtypes": "2.0.1",
-        "com.unity.nuget.newtonsoft-json": "3.2.1"
+        "org.nuget.jsonsubtypes": "2.0.1"
       },
-      "url": "https://registry.npmjs.org"
+      "hash": "f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f"
     },
     "org.outernet.placeframe.arfoundation": {
-      "version": "2.0.0-dev.1415",
+      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/unity/Placeframe/Assets/Package/ARFoundation#f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f",
       "depth": 0,
-      "source": "registry",
+      "source": "git",
       "dependencies": {
-        "org.nuget.r3": "1.2.9",
-        "com.cysharp.r3": "1.2.9",
+        "org.outernet.placeframe": "0.0.0+local",
         "com.cysharp.unitask": "2.5.11",
-        "org.outernet.placeframe": "2.0.0-dev.1415",
-        "com.unity.xr.arfoundation": "6.0.6"
+        "com.cysharp.r3": "1.2.9",
+        "com.unity.xr.arfoundation": "6.0.6",
+        "org.nuget.r3": "1.2.9"
       },
-      "url": "https://registry.npmjs.org"
+      "hash": "f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f"
     },
     "org.outernet.placeframe.auth": {
-      "version": "2.0.0-dev.1415",
+      "version": "https://github.com/outernet-foundation/placeframe.git?path=packages/unity/Placeframe/Assets/Package/Auth#f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f",
       "depth": 0,
-      "source": "registry",
+      "source": "git",
       "dependencies": {
         "com.cysharp.unitask": "2.5.10"
       },
-      "url": "https://registry.npmjs.org"
+      "hash": "f3ed0c299adffef483a8f5c28e76ff8e29f8ba4f"
     },
     "org.outernet.placeframe.zedcaptureclient": {
       "version": "file:../../../packages/generated/csharp/zed-capture-client/src/PlaceframeZedCaptureClient",

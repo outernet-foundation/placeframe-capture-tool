@@ -171,8 +171,8 @@ MonoBehaviour:
   m_Padding:
     m_Left: 36
     m_Right: 36
-    m_Top: 0
-    m_Bottom: 0
+    m_Top: 14
+    m_Bottom: 14
   m_ChildAlignment: 4
   m_Spacing: 30
   m_ChildForceExpandWidth: 0
