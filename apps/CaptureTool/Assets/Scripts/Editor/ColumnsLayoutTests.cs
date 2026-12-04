@@ -46,6 +46,9 @@ namespace Placeframe.Client
                         LayoutUtility.GetPreferredHeight(wrappedButton),
                         wrappedText.preferredHeight + 2f * ButtonVerticalPadding,
                         $"rowWidth={rowWidth} textHeight={wrappedText.preferredHeight}");
+                    Assert.AreEqual(
+                        VerticalAlignmentOptions.Middle,
+                        wrappedText.verticalAlignment);
                 }
                 finally
                 {

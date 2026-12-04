@@ -29,7 +29,7 @@ namespace Placeframe.Client
         public static IControl LabeledButton(LabeledButtonProps props = default)
         {
             props.labelStyle.horizontalAlignment = props.labelStyle.horizontalAlignment ?? Props.Value(HorizontalAlignmentOptions.Center);
-            props.labelStyle.verticalAlignment = props.labelStyle.verticalAlignment ?? Props.Value(VerticalAlignmentOptions.Capline);
+            props.labelStyle.verticalAlignment = props.labelStyle.verticalAlignment ?? Props.Value(VerticalAlignmentOptions.Middle);
             props.background.style.raycastPadding = props.background.style.raycastPadding ?? Props.Value(new Vector4(12, 12, 12, 12));
 
             return Button(new ButtonProps()
