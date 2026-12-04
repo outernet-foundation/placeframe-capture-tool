@@ -22,8 +22,8 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-placeframe-common = { git = "https://github.com/outernet-foundation/placeframe.git", subdirectory = "packages/python/common", rev = "82fa4f75d066f72b69a0e42e160ee5561d9d52cb" }
-placeframe-core = { git = "https://github.com/outernet-foundation/placeframe.git", subdirectory = "packages/python/core", rev = "82fa4f75d066f72b69a0e42e160ee5561d9d52cb" }
+placeframe-common = { git = "https://github.com/outernet-foundation/placeframe.git", subdirectory = "packages/python/common", rev = "16eddae86760744a8bdc7f206585ccfdb326b129" }
+placeframe-core = { git = "https://github.com/outernet-foundation/placeframe.git", subdirectory = "packages/python/core", rev = "16eddae86760744a8bdc7f206585ccfdb326b129" }
 
 [dependency-groups]
 dev = ["scipy-stubs"]
