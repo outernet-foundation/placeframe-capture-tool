@@ -43,7 +43,8 @@ namespace Placeframe.Client
                     Text(new TextProps()
                     {
                         style = props.labelStyle,
-                        value = props.label
+                        value = props.label,
+                        layout = new() { minHeight = Props.Value(0f) }
                     })
                 )
             });
