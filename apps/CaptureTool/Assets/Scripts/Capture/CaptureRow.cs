@@ -47,7 +47,7 @@ namespace Placeframe.Client
                 CaptureUploadStatus.UploadFailed => "Upload failed",
                 CaptureUploadStatus.ReconstructionNotStarted => "Uploaded",
                 CaptureUploadStatus.Reconstructing => ReconstructingPhaseLabel(reconstruction),
-                CaptureUploadStatus.Paused => $"Paused{ProgressSuffix(reconstruction)}",
+                CaptureUploadStatus.Paused => PausedPhaseLabel(reconstruction),
                 CaptureUploadStatus.ReconstructionFailed =>
                     reconstruction == null ? "Failed" : $"Failed (attempt {reconstruction.ErrorCount + 1}/5)",
                 CaptureUploadStatus.Uploaded => "Reconstruction complete",
@@ -413,24 +413,33 @@ namespace Placeframe.Client
             return reconstruction.Status switch
             {
                 ReconstructionStatus.Queued => $"Reconstruction queued{QueuedSuffix(reconstruction)}",
-                ReconstructionStatus.Working => reconstruction.Phase switch
-                {
-                    ReconstructionPhase.CanonicalizingImages => $"Preparing images{ProgressSuffix(reconstruction)}",
-                    ReconstructionPhase.ExtractingFeatures => $"Extracting features{ProgressSuffix(reconstruction)}",
-                    ReconstructionPhase.TrainingOpqMatrix => "Training index",
-                    ReconstructionPhase.TrainingProductQuantizer => "Training index",
-                    ReconstructionPhase.MatchingFeatures => $"Matching features{ProgressSuffix(reconstruction)}",
-                    ReconstructionPhase.VerifyingGeometry => $"Verifying geometry{ProgressSuffix(reconstruction)}",
-                    ReconstructionPhase.Reconstructing => $"Reconstructing{ProgressSuffix(reconstruction)}{AttemptSuffix(reconstruction)}",
-                    null => "Working",
-                    _ => throw new ArgumentOutOfRangeException(nameof(reconstruction.Phase), reconstruction.Phase, null)
-                },
+                ReconstructionStatus.Working => WorkingPhaseLabel(reconstruction),
                 ReconstructionStatus.Succeeded => "Finalizing",
                 ReconstructionStatus.Failed => "Failed",
-                ReconstructionStatus.Paused => $"Paused{ProgressSuffix(reconstruction)}",
+                ReconstructionStatus.Paused => PausedPhaseLabel(reconstruction),
                 _ => throw new ArgumentOutOfRangeException(nameof(reconstruction.Status), reconstruction.Status, null)
             };
         }
+
+        private static string PausedPhaseLabel(ReconstructionReadWithQueue reconstruction) =>
+            reconstruction?.Phase == null
+                ? "Paused"
+                : $"{WorkingPhaseLabel(reconstruction)} (Paused)";
+
+        private static string WorkingPhaseLabel(ReconstructionReadWithQueue reconstruction) =>
+            reconstruction.Phase switch
+            {
+                ReconstructionPhase.CanonicalizingImages => $"Preparing images{ProgressSuffix(reconstruction)}",
+                ReconstructionPhase.ExtractingFeatures => $"Extracting features{ProgressSuffix(reconstruction)}",
+                ReconstructionPhase.TrainingOpqMatrix => "Training index",
+                ReconstructionPhase.TrainingProductQuantizer => "Training index",
+                ReconstructionPhase.MatchingFeatures => $"Matching features{ProgressSuffix(reconstruction)}",
+                ReconstructionPhase.VerifyingGeometry => $"Verifying geometry{ProgressSuffix(reconstruction)}",
+                ReconstructionPhase.Reconstructing => $"Reconstructing{ProgressSuffix(reconstruction)}{AttemptSuffix(reconstruction)}",
+                ReconstructionPhase.Resuming => $"Resuming…{ProgressSuffix(reconstruction)}",
+                null => "Working",
+                _ => throw new ArgumentOutOfRangeException(nameof(reconstruction.Phase), reconstruction.Phase, null)
+            };
 
         private static string ProgressSuffix(ReconstructionReadWithQueue reconstruction) =>
             reconstruction == null || reconstruction.ProgressTotal == null
