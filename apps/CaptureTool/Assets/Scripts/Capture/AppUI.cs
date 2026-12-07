@@ -423,8 +423,8 @@ namespace Placeframe.Client
         {
             var metricsDialogOpen = new ObservableValue<bool>(false);
             var lockupHealth = new ObservableValue<FilterHealth>(FilterHealth.Snapshot());
-            var localizerStartingVisible = new ObservableValue<bool>(false);
-            var localizerStartingText = new ObservableValue<string>("");
+            var localizerNoticeVisible = new ObservableValue<bool>(false);
+            var localizerNoticeText = new ObservableValue<string>("");
             var lastLocalizerStartingAt = float.NegativeInfinity;
             var lastLocalizerRetryAfterSeconds = 0;
             var lockupTick = Observable
@@ -434,16 +434,23 @@ namespace Placeframe.Client
                     var health = FilterHealth.Snapshot();
                     lockupHealth.value = health;
                     var localizerStarting = health.LocalizerUnavailable && health.RetryAfterSeconds != null;
+                    var localizerDisabled = health.LocalizerUnavailable && health.RetryAfterSeconds == null;
 
                     if (localizerStarting)
                     {
                         lastLocalizerStartingAt = Time.realtimeSinceStartup;
                         lastLocalizerRetryAfterSeconds = health.RetryAfterSeconds.Value;
-                        localizerStartingText.value =
+                        localizerNoticeText.value =
                             $"Localization unavailable, localizer starting (~{lastLocalizerRetryAfterSeconds}s)";
                     }
+                    if (localizerDisabled)
+                    {
+                        // No retry hint means no replica is coming: only an operator
+                        // policy change restores localization
+                        localizerNoticeText.value = "Localization unavailable";
+                    }
 
-                    localizerStartingVisible.value = localizerStarting
+                    localizerNoticeVisible.value = localizerStarting || localizerDisabled
                         || Time.realtimeSinceStartup - lastLocalizerStartingAt < LocalizerStartingGraceSeconds;
                 });
             IControl selectValidationTargetDialog = default;
@@ -454,8 +461,8 @@ namespace Placeframe.Client
                 children = Props.List(
                     Text(new()
                     {
-                        value = localizerStartingText,
-                        element = new() { active = localizerStartingVisible },
+                        value = localizerNoticeText,
+                        element = new() { active = localizerNoticeVisible },
                         layout = new()
                         {
                             pivot = Props.Value(new Vector2(0.5f, 0)),

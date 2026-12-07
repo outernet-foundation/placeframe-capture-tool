@@ -23,6 +23,11 @@ namespace Placeframe.Client
         private static float captureIntervalSeconds = 0.5f;
         private static readonly TimeSpan idleRefreshInterval = TimeSpan.FromSeconds(5);
 
+        // Timer ticks to skip after a blocked poll: 9 skips at the 0.5s cadence polls a
+        // stranded reconstruction every 5 seconds instead of every 0.5
+        private const int BlockedPollSkips = 9;
+        private static readonly Dictionary<Guid, int> _blockedPollSkips = new();
+
         private static string localCaptureNamePath;
         private static Dictionary<Guid, string> _localCaptureNames = new();
         private static Dictionary<uint, IDisposable> _nameSubscriptions = new();
@@ -139,19 +144,31 @@ namespace Placeframe.Client
                             .TakeUntil(reconstruction => reconstruction.Status is ReconstructionStatus.Succeeded or ReconstructionStatus.Failed or ReconstructionStatus.Paused)
                             .Subscribe(
                                 onNext: reconstruction => App.state.captures[capture.id].reconstruction.value = reconstruction,
-                                onCompleted: _ => UpdateCaptureList().Forget())
+                                onCompleted: _ =>
+                                {
+                                    _blockedPollSkips.Remove(capture.id);
+                                    UpdateCaptureList().Forget();
+                                })
                             .AddTo(_pollSubscriptions))
             );
         }
 
         private static async UniTask<ReconstructionReadWithQueue> PollReconstruction(Guid captureId, CancellationToken cancellationToken)
         {
+            // A blocked row can only change by operator action, so back the 0.5s cadence off
+            if (_blockedPollSkips.TryGetValue(captureId, out var skips) && skips > 0)
+            {
+                _blockedPollSkips[captureId] = skips - 1;
+                return null;
+            }
             try
             {
-                return await VisualPositioningSystem.Api.GetReconstructionAsync(
+                var reconstruction = await VisualPositioningSystem.Api.GetReconstructionAsync(
                     App.state.captures[captureId].reconstruction.value.Id,
                     cancellationToken: cancellationToken
                 );
+                _blockedPollSkips[captureId] = reconstruction.SchedulerBlocked == true ? BlockedPollSkips : 0;
+                return reconstruction;
             }
             catch (HttpRequestException exception)
             {

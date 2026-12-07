@@ -412,7 +412,7 @@ namespace Placeframe.Client
 
             return reconstruction.Status switch
             {
-                ReconstructionStatus.Queued => $"Reconstruction queued{QueuedSuffix(reconstruction)}",
+                ReconstructionStatus.Queued => QueuedPhaseLabel(reconstruction),
                 ReconstructionStatus.Working => WorkingPhaseLabel(reconstruction),
                 ReconstructionStatus.Succeeded => "Finalizing",
                 ReconstructionStatus.Failed => "Failed",
@@ -420,6 +420,11 @@ namespace Placeframe.Client
                 _ => throw new ArgumentOutOfRangeException(nameof(reconstruction.Status), reconstruction.Status, null)
             };
         }
+
+        private static string QueuedPhaseLabel(ReconstructionReadWithQueue reconstruction) =>
+            reconstruction.SchedulerBlocked == true
+                ? "Reconstruction queued — waiting for GPU"
+                : $"Reconstruction queued{QueuedSuffix(reconstruction)}";
 
         private static string PausedPhaseLabel(ReconstructionReadWithQueue reconstruction) =>
             reconstruction?.Phase == null
