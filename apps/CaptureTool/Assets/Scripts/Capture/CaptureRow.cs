@@ -95,7 +95,7 @@ namespace Placeframe.Client
 
         private static readonly TimeSpan UploadCheckpointInterval = TimeSpan.FromSeconds(30);
 
-        public static async UniTask Upload(CaptureState capture)
+        public static async UniTask Upload(CaptureState capture, CancellationToken cancellationToken)
         {
             var id = capture.id;
             UploadProgress lastProgress = default;
@@ -148,7 +148,7 @@ namespace Placeframe.Client
 
                 var captureData = type switch
                 {
-                    DeviceType.Zed => await ZedCaptureController.GetCapture(id),
+                    DeviceType.Zed => await ZedCaptureController.GetCapture(id, cancellationToken),
                     DeviceType.ARFoundation => await CaptureManager.GetCaptureTar(id),
                     _ => throw new ArgumentException($"Unknown DeviceType {type}"),
                 };
@@ -157,7 +157,6 @@ namespace Placeframe.Client
 
                 Log.Info(LogGroup.Capture, "Upload starting capture={CaptureId} size={BytesTotal}B", id, capture.sessionSizeBytes.value);
 
-                CaptureSessionRead captureSession;
                 var apiUrl = App.state.settings.apiUrl.value;
                 var uploadApi = new DefaultApi(
                     new HttpClient(
@@ -169,23 +168,34 @@ namespace Placeframe.Client
                     },
                     new Configuration { BasePath = apiUrl, Timeout = Timeout.InfiniteTimeSpan });
 
-                captureSession = await uploadApi.CreateCaptureSessionAsync(
+                await uploadApi.CreateCaptureSessionAsync(
                     type,
                     captureData,
                     id: id,
                     name: capture.name.value,
-                    recordedAt: capture.recordedAt.value);
+                    recordedAt: capture.recordedAt.value,
+                    cancellationToken: cancellationToken);
 
                 Log.Info(LogGroup.Capture, "Upload finished capture={CaptureId} sent={BytesSent}B", id, lastProgress.BytesSent);
 
                 capture.serverCaptureExists.value = true;
 
-                var reconstruction = await CreateReconstruction(captureSession.Id);
-                capture.reconstruction.value = reconstruction;
                 capture.clientPhase.value = CaptureClientPhase.Idle;
                 capture.clientProgress.value = null;
                 capture.clientUploadPhase.value = null;
                 capture.uploadBytesPerSecond.value = null;
+            }
+            catch (OperationCanceledException ex)
+            {
+                Log.Info(
+                    LogGroup.Capture,
+                    ex,
+                    "Upload cancelled capture={CaptureId} sent={BytesSent}B total={BytesTotal}B lastSpeed={BytesPerSecond:F0}B/s",
+                    id,
+                    lastProgress.BytesSent,
+                    lastProgress.BytesTotal,
+                    lastProgress.BytesPerSecond ?? 0);
+                throw;
             }
             catch (Exception ex)
             {

@@ -32,6 +32,7 @@ namespace Placeframe.Client
 
         private static readonly SemaphoreSlim _uploadSemaphore = new SemaphoreSlim(1, 1);
         private static readonly List<Guid> _uploadOrder = new();
+        private static readonly Dictionary<Guid, CancellationTokenSource> _uploadCancellations = new();
 
         public static void Initialize()
         {
@@ -173,12 +174,14 @@ namespace Placeframe.Client
         public static async UniTask EnqueueUpload(CaptureState capture)
         {
             UploadForegroundService.Acquire();
+            var cancellation = new CancellationTokenSource();
+            _uploadCancellations[capture.id] = cancellation;
             try
             {
                 EnterUploadQueue(capture);
                 try
                 {
-                    await _uploadSemaphore.WaitAsync().AsUniTask();
+                    await _uploadSemaphore.WaitAsync(cancellation.Token).AsUniTask();
                 }
                 finally
                 {
@@ -187,17 +190,33 @@ namespace Placeframe.Client
 
                 try
                 {
-                    await UIElements.Upload(capture);
+                    await UIElements.Upload(capture, cancellation.Token);
                 }
                 finally
                 {
                     _uploadSemaphore.Release();
                 }
             }
+            catch (OperationCanceledException)
+            {
+                Log.Info(LogGroup.Capture, "Upload cancelled capture={CaptureId}", capture.id);
+                capture.clientPhase.value = CaptureClientPhase.Idle;
+                capture.clientProgress.value = null;
+                capture.clientUploadPhase.value = null;
+                capture.uploadBytesPerSecond.value = null;
+            }
             finally
             {
+                _uploadCancellations.Remove(capture.id);
+                cancellation.Dispose();
                 UploadForegroundService.Release();
             }
+        }
+
+        public static void CancelUpload(Guid captureId)
+        {
+            if (_uploadCancellations.TryGetValue(captureId, out var cancellation))
+                cancellation.Cancel();
         }
 
         private static void EnterUploadQueue(CaptureState capture)

@@ -106,15 +106,17 @@ namespace Placeframe.Client
         private readonly byte[] _buffer;
         private readonly MemoryStream _fallback;
         private readonly UploadProgressTicker _ticker;
+        private readonly CancellationToken _cancellationToken;
         private int _filled;
 
-        public DrainingBuffer(long? total, UploadProgressTicker ticker)
+        public DrainingBuffer(long? total, UploadProgressTicker ticker, CancellationToken cancellationToken)
         {
             _buffer = total.HasValue && total.Value > 0 && total.Value <= int.MaxValue
                 ? new byte[total.Value]
                 : null;
             _fallback = _buffer == null ? new MemoryStream() : null;
             _ticker = ticker;
+            _cancellationToken = cancellationToken;
         }
 
         public byte[] ToArray() => _buffer ?? _fallback.ToArray();
@@ -137,6 +139,7 @@ namespace Placeframe.Client
 
         public override void Write(byte[] buffer, int offset, int count)
         {
+            _cancellationToken.ThrowIfCancellationRequested();
             if (_buffer != null)
             {
                 if (_filled + count > _buffer.Length)
@@ -220,7 +223,7 @@ namespace Placeframe.Client
         {
             var total = content.Headers.ContentLength;
             var ticker = new UploadProgressTicker(progress, total, UploadPhase.Draining);
-            using var drain = new DrainingBuffer(total, ticker);
+            using var drain = new DrainingBuffer(total, ticker, cancellationToken);
             await content.CopyToAsync(drain).ConfigureAwait(false);
             drain.VerifyComplete();
 
