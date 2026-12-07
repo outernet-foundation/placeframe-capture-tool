@@ -330,17 +330,17 @@ wheels = [
 
 [[packages]]
 name = "placeframe-common"
-version = "2.0.0.dev1428"
+version = "2.0.0.dev1477"
 index = "https://pypi.org/simple"
-sdist = { url = "https://files.pythonhosted.org/packages/d3/6f/9ee62a86f9a4719ee55c07166777fcf5e6ebac8b7715821710e8d02e8a34/placeframe_common-2.0.0.dev1428.tar.gz", upload-time = 2026-11-23T03:56:45Z, size = 6928, hashes = { sha256 = "b09622910163bc60aa2be4e414888a71a3c83112b7d594c3f4d11e683db00121" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/92/3e/1d95b0d751cf84fa1abb820b526e9118b7bca1ff50a3cc9c87d42e6efe5c/placeframe_common-2.0.0.dev1428-py3-none-any.whl", upload-time = 2026-11-23T03:56:45Z, size = 7520, hashes = { sha256 = "ad621851c00472d1d969a6b81c125e3db8af22880c0a53907173bf75e59694c5" } }]
+sdist = { url = "https://files.pythonhosted.org/packages/5a/ee/f89feb622f84b06239f8d1db6763f0931b7b065e1cb5ad0b0551ab59b3c4/placeframe_common-2.0.0.dev1477.tar.gz", upload-time = 2026-12-07T18:10:03Z, size = 8118, hashes = { sha256 = "df2c38386fb8ad017bf8c0dc81ba2cf8f78ba9a0d787de8f9eb5d3b94c11d7d3" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/af/1f/9119c8c6bf8473af0cb3f10a590565fb523f0ac42e95373475e39078f7b9/placeframe_common-2.0.0.dev1477-py3-none-any.whl", upload-time = 2026-12-07T18:10:02Z, size = 8322, hashes = { sha256 = "455e43598bd2a2e6ffce375e1a87a17491f937f0ba804e7a635fc93346f9f52c" } }]
 
 [[packages]]
 name = "placeframe-core"
-version = "2.0.0.dev1428"
+version = "2.0.0.dev1435"
 index = "https://pypi.org/simple"
-sdist = { url = "https://files.pythonhosted.org/packages/5c/2a/d5c8be234b8612a6583334f9ade3b4367b20f98adb2f6a7d1680cec88bfb/placeframe_core-2.0.0.dev1428.tar.gz", upload-time = 2026-11-23T03:56:49Z, size = 17297, hashes = { sha256 = "c4a5faab52ad408733f853cda3ec994428ed5dc9d421151190fc9f7f83c45d28" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/ed/82/f07e96a7c7cc710aaed9cb35cce1e814c112893f54e8f87c8b7a8395822f/placeframe_core-2.0.0.dev1428-py3-none-any.whl", upload-time = 2026-11-23T03:56:48Z, size = 16814, hashes = { sha256 = "819917019081f494bc06bf946d3c740fb03a684c930f34fa4cb75a99d9e01413" } }]
+sdist = { url = "https://files.pythonhosted.org/packages/f7/29/9a54b312cf18a6f15deef0d7ba9eef5180a47881bcc3840e79ae52894c36/placeframe_core-2.0.0.dev1435.tar.gz", upload-time = 2026-11-24T02:52:41Z, size = 17297, hashes = { sha256 = "0ac86edbff48be6ddff4a4a3e96d41062f44c4a2de8fc31ea09a742c29bbff71" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/a3/ef/156c095c12214987145b675e2133406dad4aa837a851a09ee1d06718774b/placeframe_core-2.0.0.dev1435-py3-none-any.whl", upload-time = 2026-11-24T02:52:41Z, size = 16812, hashes = { sha256 = "6773edb9a674de560773adf9325f9553222560c27062d38b437ced5839f33d02" } }]
 
 [[packages]]
 name = "polyfactory"
