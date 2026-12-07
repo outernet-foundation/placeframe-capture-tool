@@ -135,7 +135,7 @@ namespace Placeframe.Client
                         Observable.Timer(TimeSpan.Zero, TimeSpan.FromSeconds(0.5))
                             .SelectAwait(async (_, cancellationToken) => await PollReconstruction(capture.id, cancellationToken))
                             .Where(reconstruction => reconstruction != null)
-                            .TakeUntil(reconstruction => reconstruction.Status is ReconstructionStatus.Succeeded or ReconstructionStatus.Failed or ReconstructionStatus.Cancelled)
+                            .TakeUntil(reconstruction => reconstruction.Status is ReconstructionStatus.Succeeded or ReconstructionStatus.Failed or ReconstructionStatus.Paused)
                             .Subscribe(
                                 onNext: reconstruction => App.state.captures[capture.id].reconstruction.value = reconstruction,
                                 onCompleted: _ => UpdateCaptureList().Forget())
