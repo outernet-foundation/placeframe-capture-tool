@@ -140,11 +140,13 @@ namespace Placeframe.Client
         NotUploaded,
         Queued,
         Uploading,
+        UploadFailed,
         ReconstructionNotStarted,
         Reconstructing,
+        Paused,
+        ReconstructionFailed,
         Uploaded,
         MapCreated,
-        Failed,
     }
 
     public enum CaptureClientPhase
@@ -198,7 +200,10 @@ namespace Placeframe.Client
             {
                 case CaptureClientPhase.Queued: return CaptureUploadStatus.Queued;
                 case CaptureClientPhase.Uploading: return CaptureUploadStatus.Uploading;
-                case CaptureClientPhase.Failed: return CaptureUploadStatus.Failed;
+                case CaptureClientPhase.Failed:
+                    return serverCaptureExists
+                        ? CaptureUploadStatus.ReconstructionNotStarted
+                        : CaptureUploadStatus.UploadFailed;
             }
 
             if (localizationMapId != Guid.Empty)
@@ -209,8 +214,8 @@ namespace Placeframe.Client
                 switch (reconstruction.Status)
                 {
                     case ReconstructionStatus.Succeeded: return CaptureUploadStatus.Uploaded;
-                    case ReconstructionStatus.Failed:
-                    case ReconstructionStatus.Cancelled: return CaptureUploadStatus.Failed;
+                    case ReconstructionStatus.Failed: return CaptureUploadStatus.ReconstructionFailed;
+                    case ReconstructionStatus.Paused: return CaptureUploadStatus.Paused;
                     default: return CaptureUploadStatus.Reconstructing;
                 }
             }

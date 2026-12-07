@@ -417,19 +417,61 @@ namespace Placeframe.Client
             });
         }
 
+        private const float LocalizerStartingGraceSeconds = 15f;
+
         public static IControl ValidationUI()
         {
             var metricsDialogOpen = new ObservableValue<bool>(false);
             var lockupHealth = new ObservableValue<FilterHealth>(FilterHealth.Snapshot());
+            var localizerNoticeVisible = new ObservableValue<bool>(false);
+            var localizerNoticeText = new ObservableValue<string>("");
+            var lastLocalizerStartingAt = float.NegativeInfinity;
+            var lastLocalizerRetryAfterSeconds = 0;
             var lockupTick = Observable
                 .EveryUpdate(UnityFrameProvider.Update)
-                .Subscribe(_ => lockupHealth.value = FilterHealth.Snapshot());
+                .Subscribe(_ =>
+                {
+                    var health = FilterHealth.Snapshot();
+                    lockupHealth.value = health;
+                    var localizerStarting = health.LocalizerUnavailable && health.RetryAfterSeconds != null;
+                    var localizerDisabled = health.LocalizerUnavailable && health.RetryAfterSeconds == null;
+
+                    if (localizerStarting)
+                    {
+                        lastLocalizerStartingAt = Time.realtimeSinceStartup;
+                        lastLocalizerRetryAfterSeconds = health.RetryAfterSeconds.Value;
+                        localizerNoticeText.value =
+                            $"Localization unavailable, localizer starting (~{lastLocalizerRetryAfterSeconds}s)";
+                    }
+                    if (localizerDisabled)
+                    {
+                        // No retry hint means no replica is coming: only an operator
+                        // policy change restores localization
+                        localizerNoticeText.value = "Localization unavailable";
+                    }
+
+                    localizerNoticeVisible.value = localizerStarting || localizerDisabled
+                        || Time.realtimeSinceStartup - lastLocalizerStartingAt < LocalizerStartingGraceSeconds;
+                });
             IControl selectValidationTargetDialog = default;
 
             var control = Control("Validation UI", new()
             {
                 layout = Utility.FillParentProps(),
                 children = Props.List(
+                    Text(new()
+                    {
+                        value = localizerNoticeText,
+                        element = new() { active = localizerNoticeVisible },
+                        layout = new()
+                        {
+                            pivot = Props.Value(new Vector2(0.5f, 0)),
+                            anchorMin = Props.Value(new Vector2(0.5f, 0)),
+                            anchorMax = Props.Value(new Vector2(0.5f, 0)),
+                            anchoredPosition = Props.Value(new Vector2(0, 430)),
+                            sizeDelta = Props.Value(new Vector2(785, 60))
+                        }
+                    }),
                     LocalizationMetricsDialog(new()
                     {
                         element = new() { active = metricsDialogOpen },
@@ -573,6 +615,58 @@ namespace Placeframe.Client
                                             label = Props.Value("OK"),
                                             interactable = input.ObservableSelect(n => !string.IsNullOrWhiteSpace(n)),
                                             onClick = () => props.onSubmit?.Invoke(input.value.Trim())
+                                        })
+                                    )
+                                })
+                            )
+                        })
+                    )
+                }))
+            });
+        }
+
+        public struct ConfirmDialogProps
+        {
+            public string title;
+            public Action onConfirm;
+        }
+
+        public static IControl ConfirmDialog(ConfirmDialogProps props)
+        {
+            return Dialog(new()
+            {
+                useBackground = Props.Value(true),
+                backgroundColor = Props.Value(elements.backgroundColor),
+                contentConstructor = dialog => Props.Value(SafeArea(new()
+                {
+                    children = Props.List(
+                        VerticalLayout(new()
+                        {
+                            childControlWidth = Props.Value(true),
+                            childControlHeight = Props.Value(true),
+                            childForceExpandWidth = Props.Value(true),
+                            spacing = Props.Value(30f),
+                            padding = Props.Value(new RectOffset(30, 30, 30, 30)),
+                            layout = Utility.FillParentProps(),
+                            children = Props.List(
+                                Title(new() { value = Props.Value(props.title) }),
+                                Row(new()
+                                {
+                                    childAlignment = Props.Value(TextAnchor.MiddleRight),
+                                    children = Props.List(
+                                        LabeledButton(new LabeledButtonProps()
+                                        {
+                                            label = Props.Value("Yes"),
+                                            onClick = () =>
+                                            {
+                                                props.onConfirm?.Invoke();
+                                                dialog.Dispose();
+                                            }
+                                        }),
+                                        LabeledButton(new LabeledButtonProps()
+                                        {
+                                            label = Props.Value("No"),
+                                            onClick = dialog.Dispose
                                         })
                                     )
                                 })
@@ -747,7 +841,8 @@ namespace Placeframe.Client
                                                                         status == CaptureUploadStatus.ReconstructionNotStarted ||
                                                                         status == CaptureUploadStatus.Uploaded ||
                                                                         status == CaptureUploadStatus.MapCreated ||
-                                                                        status == CaptureUploadStatus.Failed
+                                                                        status == CaptureUploadStatus.UploadFailed ||
+                                                                        status == CaptureUploadStatus.ReconstructionFailed
                                                                     )
                                                             ),
                                                             onClick = () =>
@@ -764,23 +859,6 @@ namespace Placeframe.Client
                                                                     capture.hasLocalFiles.value = false;
                                                                 }
                                                             }
-                                                        }),
-                                                        LabeledButton(new LabeledButtonProps()
-                                                        {
-                                                            label = Observables.ObservableCombineValues(
-                                                                capture.status,
-                                                                capture.reconstruction,
-                                                                capture.clientProgress,
-                                                                capture.uploadBytesPerSecond,
-                                                                capture.clientUploadPhase,
-                                                                Observables.ObservableCombineValues(
-                                                                    capture.uploadQueuePosition,
-                                                                    capture.uploadQueueDepth,
-                                                                    (position, depth) => (position, depth)),
-                                                                CaptureStatusLabel
-                                                            ),
-                                                            interactable = capture.status.ObservableSelect(CaptureStatusIsActionable),
-                                                            onClick = () => OnCaptureActionClicked(capture)
                                                         })
                                                     )
                                                 }),

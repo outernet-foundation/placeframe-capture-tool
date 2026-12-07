@@ -37,11 +37,13 @@ RUN uv pip install requests && \
     uv pip install pyzed*.whl && \
     uv pip uninstall requests
 
+# Install git because the pylock resolves the placeframe packages from a git source.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     ca-certificates \
+    git \
     && rm -rf /var/lib/apt/lists/*
 
 # Install remaining dependencies from lock file
