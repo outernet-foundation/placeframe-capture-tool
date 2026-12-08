@@ -11,7 +11,7 @@ requires-python = ">=3.13, <3.14"
 # the Stereolabs base image — see zed/Dockerfile.
 dependencies = [
     "placeframe-common==2.0.0.dev1477",
-    "placeframe-core==2.0.0.dev1435",
+    "placeframe-core",
     "scipy>=1.16.1",
     "uvicorn>=0.35.0",
     "litestar>=2.19.0",

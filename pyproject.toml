@@ -26,6 +26,7 @@ required-version = "==0.12.15"
 
 [tool.uv.sources]
 scripts = { workspace = true }
+placeframe-core = { git = "https://github.com/outernet-foundation/placeframe.git", rev = "04ae25810f9a5660859bc398e8f29f6934322c70", subdirectory = "packages/python/core" }
 
 [tool.python-devkit.preflight]
 sync-args = ["--all-packages"]

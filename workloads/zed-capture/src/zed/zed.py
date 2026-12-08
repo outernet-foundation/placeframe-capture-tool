@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from concurrent.futures import Future
-from csv import writer
 from dataclasses import dataclass
 from logging import getLogger
 from pathlib import Path
@@ -16,6 +15,7 @@ from uuid import UUID, uuid4
 from placeframe_core.axis_convention import AxisConvention
 from placeframe_core.camera_config import PinholeCameraConfig
 from placeframe_core.capture_session_manifest import CaptureSessionManifest, RigCameraConfig, RigConfig
+from placeframe_core.frames_csv import FRAMES_CSV_HEADER, format_frames_csv_row
 from placeframe_core.transform import Float3, Float4
 from numpy import asarray, float64, ndarray
 from PIL import Image
@@ -433,8 +433,8 @@ class Zed(Thread):
         logger.info("Writing frame.csv header")
 
         with open(self._rig_directory() / "frames.csv", "w", newline="") as csv_file:
-            csv_writer = writer(csv_file)
-            csv_writer.writerow(["timestamp_ms", "tx", "ty", "tz", "qx", "qy", "qz", "qw"])
+            csv_file.write(FRAMES_CSV_HEADER)
+            csv_file.write("\n")
 
         # Spawn last so an earlier failure in _start has no writer to tear down.
         self._writer_thread = Thread(target=self._writer_loop, name="ZedWriter", daemon=True)
@@ -596,8 +596,14 @@ class Zed(Thread):
                 return
             try:
                 with open(job.rig_directory / "frames.csv", "a", newline="") as csv_file:
-                    csv_writer = writer(csv_file)
-                    csv_writer.writerow([job.timestamp, *job.camera_center, *job.rotation])
+                    csv_file.write(
+                        format_frames_csv_row(
+                            job.timestamp,
+                            asarray(job.camera_center, dtype=float64),
+                            asarray(job.rotation, dtype=float64),
+                        )
+                    )
+                    csv_file.write("\n")
                 self._encode_jpeg(job.left_pixels, job.camera0_directory / f"{job.timestamp}.jpg")
                 self._encode_jpeg(job.right_pixels, job.camera1_directory / f"{job.timestamp}.jpg")
             except Exception:
