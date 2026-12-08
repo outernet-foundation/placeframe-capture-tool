@@ -219,8 +219,7 @@ namespace Placeframe.Client
                                             return false;
                                         if (mode != DeviceType.Zed)
                                             return true;
-                                        // DegradedError stays interactable: a new start attempt
-                                        // is the only thing that clears the box-side error latch.
+                                        // DegradedError stays interactable: a new start attempt is the only thing that clears the box-side error latch
                                         return zed == ZedStatusKind.Ready || zed == ZedStatusKind.Recording
                                             || zed == ZedStatusKind.DegradedError;
                                     }),

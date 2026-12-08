@@ -2,104 +2,150 @@
 
 ## What this is
 
-The zed-capture service runs on the ZED Box (a Jetson appliance with a stereo ZED X camera attached over GMSL2) and turns physical-world stereo captures into a serializable tar package that the rest of Placeframe consumes. It exposes a REST API to the phone-side CaptureTool over USB-OTG via the AOA bridge, and emits per-frame stereo JPGs plus a gravity-stamped manifest into a session directory that is later streamed back to the API as a tar.
+- The zed-capture service runs on the box (a Jetson appliance with a stereo ZED X camera attached over GMSL2).
+- The service turns physical-world stereo captures into a serializable tar package that the rest of Placeframe consumes.
+- The service exposes a REST API to the phone-side CaptureTool over the AOA bridge.
+- The service emits per-frame stereo JPGs, `frames.csv` pose rows, and a typed manifest per session.
 
 ## Hardware constraints
 
 - **No WiFi. Ever.** WiFi is fundamentally less reliable than physical wires. All connectivity is wired — no exceptions.
-- The ZED Box Mini is a Jetson Orin-based device (Orin Nano or Orin NX depending on SKU) with: 2x GMSL2 FAKRA-Z (camera), 1x Gigabit Ethernet (RJ45, factory state — no placeframe role), 1x USB 3.0 Type-A (the phone AOA port), 1x Micro USB 2.0 Type-B (the deploy link + serial console; cable ships in the box), 1x HDMI. The ZED X camera connects via GMSL2, not USB.
+- The ZED Box Mini is a Jetson Orin-based device.
+- The ZED X camera connects via its 2x GMSL2 FAKRA-Z ports, not USB.
+- The box has two operational ports: 1x USB 3.0 Type-A (the phone AOA port) and 1x Micro USB 2.0 Type-B (the deploy link + serial console).
 
-## ZED Box networking
+## Box networking
 
-The Jetson is the **USB host** for the phone-as-accessory link (Type-A), and its micro-USB OTG port is the deploy link: a CDC-ethernet gadget at a deterministic `192.168.55.1`, serving DHCP to the connected laptop — the box configures the host. The box is offline by design — no default route, ever: images ship from the host at install time (never pulled from a registry on the box), and the ZED SDK's download path is hard-disabled (`ZED_SDK_DISABLE_DOWNLOAD=1`) with the camera calibration and positional-tracking model seeded at install instead (the model is otherwise download-on-demand on first `enable_positional_tracking`). The RJ-45 ethernet port keeps factory state and carries no placeframe role. `scripts/AGENTS.md` holds the transport's mechanics (gadget link, image shipping).
-
-**Two connectivity paths:**
-
-1. **Laptop → micro-USB (CDC gadget)**: For deploying containers (`install-zed`), hitting the API from a browser, etc. Plug in the cable shipped with the box — the host gets a NIC and an address with zero configuration; the box sits at `192.168.55.1`.
-2. **Android phone → USB-A (AOA)**: For the CaptureTool app hitting the REST API in the field. The ZED is the USB host; the phone is a USB accessory. See `workloads/aoa-bridge/AGENTS.md` for the bridge service that drives the [Android Open Accessory](https://source.android.com/docs/core/interaction/accessories/aoa) handshake and forwards the accessory's bulk endpoints to `127.0.0.1:9000`.
-
-NVIDIA's stock `nv-l4t-usb-device-mode.service` brings up the micro-B gadget and is the deploy transport itself; `install-zed` ensures it stays enabled. The phone's AOA link runs on the separate always-host Type-A port — no conflict.
+- The box is offline by design — no default route, ever.
+- The host ships images at install time; the box never pulls images from a registry.
+- The ZED SDK's download path is hard-disabled (`ZED_SDK_DISABLE_DOWNLOAD=1`); the install seeds the camera calibration and the positional-tracking model instead.
+- By default, the SDK downloads the positional-tracking model on demand on first `enable_positional_tracking`.
+- The micro-USB OTG port is the deploy link. NVIDIA's stock `nv-l4t-usb-device-mode.service` brings up a CDC-ethernet gadget at a deterministic `192.168.55.1`; the gadget serves DHCP to the connected laptop.
+- The phone's AOA link runs on the separate always-host Type-A port — no conflict. See `workloads/aoa-bridge/AGENTS.md` for the bridge.
+- `scripts/AGENTS.md` holds the transport's mechanics (gadget link, image shipping, model seeding).
 
 ## Shape
 
-The runtime is a `threading.Thread`-based actor.
-
-- `src/zed/zed.py` — `Zed` is the camera actor. `start_capture` / `stop_capture` enqueue command messages; the actor thread owns the SDK handle and serializes all SDK calls onto its own thread. `Zed.run()` polls the command queue and ticks the camera between commands. `Zed._tick()` is the per-tick body. `Zed._advance_tracker()` calls `grab()` + `update_pose()`; `Zed._persist_current_frame()` writes a stereo JPEG pair and a `frames.csv` row.
-- `src/zed/zed_wrapper.py` — thin pyzed `sl.Camera` wrapper that converts SDK error codes to Python exceptions and pose getters to numpy arrays. The single boundary between Python and the C-bound SDK.
-- `src/zed/zed_stub.py` — non-rig stub for running without a camera attached. Used for shape-only tests.
-- `src/routers/capture_sessions.py` — REST surface (`/capture_sessions/start`, `/stop`, listing, patch, tar download, deletes). Endpoints dispatch to the actor via the worker-thread pool.
-- `src/open_camera_probe.py` — standalone open with the actor's exact `InitParameters` (`build_init_parameters` in `zed_wrapper`) plus a positional-tracking enable with the actor's exact `PositionalTrackingParameters` (`build_positional_tracking_parameters`); install-zed's closing assertion execs it in-container so the depth-model TensorRT optimization lands at install time, not on the first field start, and a missing tracker model fails the install, not the first field start.
-- `wait_for_zed_camera.py` — boot guard that blocks until both nvargus's socket is connectable *and* `/dev/video0` + `/dev/video1` exist before the stack starts. See "Start the stack from the systemd unit, not the docker restart policy" below.
-- `placeframe-zed.service` — box-side systemd unit installed by `install-zed`; the `compose.rig.yml` overlay it starts lives at the repo root.
+- The runtime is a `threading.Thread`-based actor.
+- `Zed` (`src/zed/zed.py`) owns the SDK camera handle. `Zed` serializes **all** SDK calls onto the actor thread.
+- REST endpoints dispatch by enqueueing command messages (`start_capture` / `stop_capture`).
+- The persist writer thread encodes only copied pixel buffers and never touches the SDK.
+- The SDK's camera handle is not thread-safe. An SDK call from any other thread (router worker pool, writer) breaks the handle.
 
 ## Constraints
 
 ### Drive `grab()` on every loop iteration
 
-The tracker-advance-vs-persistence cadence split — why `Zed.run()` calls `grab()` every loop iteration at a `0.0` queue timeout, why `grab()` both advances VIO and yields the frame, why only `_persist_current_frame()` is interval-gated, and why gating `grab()` on the capture interval is forbidden (it starves VIO into meter-scale drift) — lives as a block comment on `Zed._advance_tracker` in `src/zed/zed.py`. That comment is the source of truth; this doc does not duplicate it. Any "save power / drop FPS" change must re-read it first.
+- `grab()` is the single ingestion point. Inside `grab()`, the SDK fuses IMU and visual frames to advance the positional tracker AND makes the next stereo frame retrievable.
+- The tracker needs samples at the camera's native ~30 Hz to hold a stable pose. Feeding the tracker only at the persistence cadence (e.g. 2 Hz) under-samples VIO and produces meter-scale drift across a multi-meter scan.
+- The `Zed.run()` loop calls `_advance_tracker` every iteration with a `0.0` queue timeout while a capture is active (see `_queue_timeout`); the loop runs at the SDK's native rate.
+- `grab()` blocks until the next frame is available; the blocking is the loop's backpressure.
+- The capture interval gates only `_persist_current_frame()`; nothing gates tracker advance, and the two cadences are independent.
+- Do not add a path that gates `grab()` on the persistence cadence — such a change has been tried, and the drift makes captures unusable.
+- A "drop to 10 Hz / save power" change must keep tracker updates at `grab()`'s rate; tracker updates must never drop below the persistence cadence.
+
+### Off-load blocking actor waits to worker threads
+
+- Camera open is ~4 s of synchronous work waiting on the actor-thread Future. Off-loading to a worker thread keeps the event loop free. Without off-loading, concurrent `/status` polls queue up and time out; the timeouts set the phone-side health monitor to Unreachable on every StartCapture.
 
 ### Warm up the tracker before persisting the first frame
 
-**Context:** `enable_positional_tracking` starts the tracker in `SEARCHING`; it needs a beat of motion plus IMU settle before its scale and gravity-aligned world frame converge. A capture that persists from the moment Record is pressed writes those cold-start poses into the head of the trajectory — the worst-residual frames in every audited session — and they seed the first sequential pairs the reconstructor builds.
+- `enable_positional_tracking` starts the tracker in `SEARCHING`.
+- The tracker needs a short period of motion plus IMU settle before the tracker's scale and gravity-aligned world frame converge.
+- Cold-start poses are the worst-residual frames in every audited session.
+- Cold-start poses seed the first sequential pairs the reconstructor builds.
+- The first persisted row must come from an `OK` tracker (mechanism: `_begin_persisting_when_stable` in `src/zed/zed.py`).
+- The SVO recording still spans the warm-up window, but nothing downstream consumes the recording.
+- An abandoned warm-up never reaches `/stop` — the app disables Stop while `stabilizing`.
+- No tar is built for an abandoned warm-up. `get_capture_sessions` does not list the orphan session. The orphan session's placeholder meta remains on disk until the operator deletes the placeholder meta.
 
-**Constraint:** On `/start`, `_start()` opens the camera and enables tracking, but `_next_capture_time` stays `None` (no persistence). The actor advances the tracker every loop and begins persisting only once `get_position()` returns `POSITIONAL_TRACKING_STATE.OK` for `STABILIZE_REQUIRED_OK_FRAMES` consecutive grabs, or `STABILIZE_BACKSTOP_SECONDS` elapses. `state()` exposes `tracking_state` and a `stabilizing` flag (capture active, not yet persisting) through `/status`; the phone shows a "hold still and level" banner while `stabilizing` is true and disables Stop until it clears.
+### Run with `DEPTH_MODE.NEURAL_LIGHT` and `POSITIONAL_TRACKING_MODE.GEN_3`
 
-**Consequences:** The first persisted `frames.csv` row comes from an `OK` tracker, not `SEARCHING`. The SVO recording still spans the warm-up window — it is enabled in `_start` and not gated — but nothing downstream consumes it. A capture cancelled during warm-up persists zero frames and never reaches `/stop`, so no tar is built and `get_capture_sessions` does not enumerate the orphan; the placeholder meta lingers on disk until the operator deletes it. A start that fails inside `_start()` rolls back via `_teardown_partial_start`: the partially-opened camera is closed and the empty session directory removed, so a failed start leaves no open camera handle behind.
-
-### Run with `DEPTH_MODE.NONE`, `depth_stabilization = 0`, and `POSITIONAL_TRACKING_MODE.GEN_3`
-
-**This constraint is currently violated in code, apparently deliberately.** `Zed._start()` in fact sets `init.depth_mode = DEPTH_MODE.NEURAL_LIGHT`, not `NONE` — re-enabled in commit `7b2a4669` ("Gate ZED capture on VIO stabilization; re-enable NEURAL_LIGHT depth"), which records no reason for the change; it may be leftover night-scan exploration that was never reverted. The `NONE` / `depth_stabilization = 0` / `depth_mode=NONE` claims in the Context, Constraint, and Consequences below therefore describe the intended design, not the running code. Whether depth belongs off (revert the code) or on (rewrite this section) is unresolved and wants a dedicated investigation.
-
-**Context:** The SDK 5.2 default depth mode is `NEURAL`, which dominates per-grab cost on the Jetson and was capping `grab()` cadence at ~10 Hz with depth on, vs the camera's native 30 Hz. Nothing downstream of the box consumes depth: the reconstructor runs its own COLMAP SfM from the persisted JPGs + `frames.csv`, and the localizer matches features against the SfM map. Stereo disparity computed by the SDK is thrown away every grab.
-
-**Constraint:** `Zed._start()` sets `init.depth_mode = DEPTH_MODE.NONE`, `init.depth_stabilization = 0`, and `PositionalTrackingParameters.mode = POSITIONAL_TRACKING_MODE.GEN_3` explicitly. GEN_3 (introduced SDK 5.2, default since 5.2.0) is a feature-based VSLAM tracker that operates without depth. `depth_stabilization = 0` is not an optimization: with the default value the SDK runs depth in the background to "stabilize" tracking even when `depth_mode` is `NONE`, defeating the disable. GEN_3 is pinned explicitly rather than relying on the SDK 5.2 default so a future SDK bump can't silently flip the tracker back to a depth-dependent mode.
-
-**Consequences:** The "Enabling positional tracking" log line emits `mode=GEN_3 depth_mode=NONE depth_stabilization=0` and is the verification signal in Loki. Area memory (loop closure / relocalization) still works under GEN_3 + NONE per Stereolabs docs. Any future feature that would re-enable depth (e.g. on-device occlusion-aware AR overlay on the box itself) re-introduces the cadence regression and must explicitly justify paying that cost.
+- The SDK 5.2 default depth mode `NEURAL` dominates per-grab cost on the Jetson. Measurements show `NEURAL` caps `grab()` at ~10 Hz vs the camera's native 30 Hz.
+- GEN_3 (introduced SDK 5.2, default since 5.2.0) is a feature-based VSLAM tracker that operates without depth.
+- The mode is pinned explicitly in `build_positional_tracking_parameters()` (`src/zed/zed_wrapper.py`), so an SDK bump cannot silently change the tracker mode.
+- The depth mode couples to install: `open_camera_probe.py` derives the depth model's TensorRT optimization at install time. A fresh box or an SDK/depth-mode bump otherwise runs a multi-minute TensorRT optimization on the first field start.
+- `build_init_parameters()` and `build_positional_tracking_parameters()` (`src/zed/zed_wrapper.py`) are the single source of the service's SDK open and positional-tracking parameters.
+- install-zed's camera-open probe runs the same builders inside the container. The probe enables tracking with these exact parameters, so the offline assertion exercises the real open path.
+- A model that is not seeded — the depth mode's model, or the positional-tracking model — fails the install's offline assertion, not the first field start. The SDK downloads `positional_tracking_2.2.model` on demand; the box is offline, and the install seeds the positional-tracking model.
+- As of SDK 5.2.3, validated offline on the box:
+  - GEN_3 works offline once the install seeds the positional-tracking model (`positional_tracking_2.2.model`, loaded by GEN_2 and GEN_3 alike).
+  - GEN_2's offline failure mode, "CORRUPTED SDK INSTALLATION", was purely the missing model.
+  - The Stereolabs-forum-documented GEN_3 + `enable_imu_fusion` bug does not reproduce with the model present.
+- The model seeding and its sha-pin coupling live in `scripts/AGENTS.md`.
+- The "Enabling positional tracking" log line emits `mode=… depth_mode=… depth_stabilization=…`. The log line is the verification signal in Loki.
 
 ### Start the stack from the systemd unit, not the docker restart policy
 
-**Context:** The compose stack has one boot-time race that the unit must arbitrate. `/dev/video0` and `/dev/video1` must exist on the host before zed-capture's container is created: the Stereolabs SDK opens them directly, and the nvidia container runtime (in CSV mode) injects Tegra device nodes into the container's tmpfs `/dev` at container-creation time by scanning the host for matching paths — nodes that do not yet exist on the host are silently skipped, and the SDK's later `open("/dev/video0")` returns `ENOENT`, surfacing as `ERROR_CODE::CAMERA_STREAM_FAILED_TO_START`. The V4L2 nodes are created by udev only after the GMSL pipeline brings the sensors up (`nvargus-daemon` socket vs `sl_zedx` kernel module + udev are independent paths on independent timers), routinely lagging the docker daemon by tens of seconds to minutes. If any compose service runs a restart policy other than `no`, dockerd auto-starts a was-running container the moment it itself starts — during daemon init, before and independent of systemd ordering — losing the race against udev and bypassing the unit's gate entirely.
-
-**Constraint:** Every compose service runs `restart: "no"` — dockerd never starts a container on its own, so nothing comes up until the camera is ready. At boot, `placeframe-zed.service` is the sole starter: `ExecStartPre=wait_for_zed_camera.py` blocks until `/dev/video0` + `/dev/video1` exist and the argus socket is connectable; `ExecStart=docker compose up -d` then creates containers under known-good preconditions. No `--force-recreate` is necessary — there is no zombie container to defeat.
-
-**Consequences:** Switching any service back to a boot-time auto-start policy (`unless-stopped`, `always`) reintroduces the V4L2 race; dropping `wait_for_zed_camera.py` reintroduces the V4L2-zombie. With `no`, nothing self-heals: a crashed container stays down until `systemctl restart placeframe-zed.service`, and if every container exits cleanly the unit stays `active (exited)` until the same restart. This is intentional: a crash or coordinated stack exit surfaces as an outage rather than silently self-repairing, and recovery is always the unit restart — one command, known preconditions. `install-zed` deliberately bypasses the unit and runs `docker compose down + up -d` directly, so a fresh-box install can complete before the camera is attached — routing through the unit would block on `wait_for_zed_camera` and fail the install.
+- `/dev/video0` and `/dev/video1` must exist on the host before zed-capture's container is created; the Stereolabs SDK opens them directly.
+- The nvidia container runtime (in CSV mode) injects Tegra device nodes into the container's tmpfs `/dev` at container-creation time by scanning the host for matching paths. The runtime silently skips nodes that do not yet exist on the host.
+- The SDK's later `open("/dev/video0")` then returns `ENOENT` and surfaces as `ERROR_CODE::CAMERA_STREAM_FAILED_TO_START`.
+- udev creates the V4L2 nodes only after the GMSL pipeline brings the sensors up (`nvargus-daemon` socket vs `sl_zedx` kernel module + udev are independent paths on independent timers). The V4L2 nodes routinely lag the docker daemon by tens of seconds to minutes.
+- If any compose service runs a restart policy other than `no`, dockerd auto-starts a was-running container the moment dockerd itself starts — during daemon init, before and independent of systemd ordering. The auto-start loses the race against udev and bypasses the unit's gate entirely.
+- Every compose service runs `restart: "no"`; `placeframe-zed.service` (see the unit) is the sole starter.
+- Switching any service back to a boot-time auto-start policy (`unless-stopped`, `always`) reintroduces the V4L2 race.
+- Removing the `down` pre-step reintroduces stale-container reuse after a power-cut (the surviving container object has frozen nvidia device injection and a node-less `/dev`).
+- With `no`, nothing recovers automatically: a crashed container stays down until `systemctl restart placeframe-zed.service`. The behavior is intentional: a crash or coordinated stack exit surfaces as an outage, and the stack does not silently repair itself.
+- `install-zed` deliberately bypasses the unit and runs `docker compose down + up -d` directly, so a fresh-box install can complete before the camera is attached. Routing through the unit would block on `wait_for_zed_camera` and fail the install.
+- The SDK reaches the sensors through all four sockets: `argus_socket` is nvargus-daemon; `nvscsock` and `camsock` are the zed_x_daemon (GMSL) sockets; `imu_daemon.sock` is IMU_Daemon's.
+- `imu_daemon.sock` is the only socket path compiled into `libsl_zed.so`. Without `imu_daemon.sock`, `Camera.open` fails with "Failed to connect to daemon socket" (ENOENT) and CAMERA MOTION SENSORS NOT DETECTED.
 
 ### Treat the box's wall clock as untrusted end-to-end
 
-**Context:** The Jetson has no battery-backed RTC and runs offline during field operation, so the box's wall clock is never authoritative: a cold boot lands at the 1970 epoch and there is no NTP source to refine it. A `datetime.now(tz=UTC)` call inside zed-capture is as likely to return 1970-01-01 as a date near the present. Two consumers used to depend on an accurate box clock and both now read the phone's instead. Capture metadata: a 1970-stamped `recorded_at` propagates through the placeframe API, S3 bucket prefixes, and reconstructor lease objects until an operator notices. Box-side logs: `box.yaml` had a 2024 `schema_config` floor (Loki crash-loops at boot when the clock predates it) plus `reject_old_samples` (drops stale-looking ingest), and the system leaned on `fake-hwclock` restoring a past-2024 snapshot to keep that floor satisfied — a clock the box had no other reason to keep accurate.
-
-**Constraint:** zed-capture never samples wall-clock time for anything that escapes the box. Capture metadata: `POST /capture_sessions/start` requires a `started_at` `AwareDatetime` in the request body; that value is written into `CaptureMeta.recorded_at`, survives unchanged through `/stop` and `get_capture_sessions`, and supplies the placeholder name. Logs: box-side Loki is configured clock-insensitive — the `schema_config` floor is the unix epoch and `reject_old_samples` is off — so a 1970 boot neither crashes it nor drops ingest. The phone's `LogDrainController` operates entirely in box time and converts to phone time only at the push boundary. box-Loki is paged by time range and its entries carry box time, so the drain probes the box clock from a Loki response `Date` header and builds both its query window and its forward cursor in box time — paging in phone time would never overlap the box's entries and silently drains nothing the moment the clocks diverge (the exact failure the box-time treatment exists to prevent). It then restamps each retrieved entry by `phone_now − box_now` before pushing to the backend (which still enforces its own schema floor and would reject 1970-stamped entries). Per-frame `timestamp_ms` in `rig0/frames.csv` still comes from the ZED SDK's clock and is absolute-unreliable, but downstream consumers read it only for relative ordering and pair generation.
-
-**Consequences:** Nothing on the box requires an accurate wall clock, so there is no `fake-hwclock`, no clock-restore boot-ordering, and no NTP dependency — `install-zed` provisions none of them. Re-introducing any `datetime.now()` in the capture-metadata path reintroduces the 1970-capture symptom. Re-adding a recent `schema_config` floor or `reject_old_samples` to `box.yaml` reintroduces the box-Loki-crashes-at-1970 symptom: box ingest goes silent and the phone-side drain returns 502 / empty. The drain restamp depends on the box emitting a `Date` header on the Loki query response; absent it, the drain tick fails rather than pushing backend-rejected timestamps. Within a single boot the restamp is exact; logs left undrained across a box reboot — which restarts the box clock at 1970 in the persistent `aoa-loki` volume — share a timestamp range with the next boot's and anchor to the wrong offset, an accepted edge case since the drain runs continuously while the phone is connected.
-
-### A capture-sensor output is only useful if the query device can re-derive it
-
-**Context:** Placeframe stores map images at scan time and matches phone queries against them later, and the capture device and the query device are different hardware. So a capture-side sensor output helps only if it lands in the stored map in a form the query device reproduces. Active-IR stereo projection is the clean counterexample: IR dots would seed feature descriptors in the stored map that a phone at localize time — with no IR projector — can never reproduce, injecting phantom features the localizer cannot match. On-device VIO pose and on-device stereo depth are the same shape: per-frame estimates the query device does not carry into its own frame.
-
-**Constraint:** A capture-hardware feature earns its place only if its output ends up in the stored map in a form the localizer can re-derive at query time. This is the single test behind three present choices: depth runs `DEPTH_MODE.NONE` (the reconstructor runs its own SfM from the JPGs), the SDK's VIO/IMU pose is consumed only as a pair-generation and gravity-alignment signal rather than a scale source, and no active-IR camera is used. The textureless-wall problem that IR would nominally solve is handled by operator technique (more viewpoints around feature edges, visible-light fiducials), never by a sensor the phone lacks.
-
-**Consequences:** Any capture-side sensor whose output is baked into the map but unreproducible by a phone reintroduces the phantom-feature failure. This rules out IR projection, on-device depth, and on-device VIO as feature or scale sources regardless of what a future capture device offers — the same asymmetric-risk shape as trusting a pose prior the query path can't reproduce.
+- The Jetson has no battery-backed RTC and runs offline during field operation. A cold boot starts at the 1970 epoch, and no NTP source refines the clock.
+- The app stamps `started_at` in phone time. `started_at` is the authoritative `recorded_at`.
+- Re-introducing any `datetime.now()` in the capture-metadata path reintroduces the 1970-capture symptom. A 1970-stamped `recorded_at` propagates through the placeframe API, S3 bucket prefixes, and reconstructor lease objects until an operator notices.
+- Nothing on the box requires an accurate wall clock, so the box has no `fake-hwclock`, no clock-restore boot-ordering, and no NTP dependency — `install-zed` provisions none of them.
+- Box-side Loki is configured clock-insensitive: the `schema_config` floor is the unix epoch and `reject_old_samples` is off. A 1970 boot therefore neither crashes Box-side Loki nor drops ingest.
+- Re-adding a recent `schema_config` floor or `reject_old_samples` to `box.yaml` reintroduces the box-Loki-crashes-at-1970 symptom. Box ingest goes silent, and the phone-side drain returns 502 / empty.
+- The drain probes the box clock from the Loki buildinfo response's `Date` header. The drain builds both the query window and the forward cursor in box time. Paging in phone time would never overlap the box's entries and would silently drain nothing the moment the clocks diverge.
+- The drain restamps each retrieved entry by `phone_now − box_now` before pushing to the backend. The backend still enforces the backend's own schema floor and would reject 1970-stamped entries.
+- The restamp depends on the box emitting a `Date` header on the buildinfo response. Without the `Date` header, the drain tick fails rather than pushing backend-rejected timestamps.
+- Within a single boot the restamp is exact.
+- Undrained logs survive a box reboot: Loki stores entries on disk in the persistent `aoa-loki` volume. Each reboot restarts the box clock at the 1970 epoch, so the next boot's entries reuse the undrained entries' box-time range. The drain restamps each retrieved entry with the current boot's `phone_now − box_now` offset, so previous-boot entries get the wrong offset. The edge case is accepted because the drain runs continuously while the phone is connected.
+- Per-frame `timestamp_ms` in `rig0/frames.csv` still comes from the ZED SDK's clock and is absolute-unreliable. Downstream consumers read `timestamp_ms` only for relative ordering and pair generation.
 
 ### The capture output is the hardware seam
 
-**Context:** What escapes the box is exactly `rig0/frames.csv` + stereo JPEG pairs + per-rig factory calibration; the reconstructor runs its own COLMAP SfM from those and learns poses — including cross-rig poses when multiple rigs are present — from reprojection error in bundle adjustment. Nothing in that contract is ZED-specific. The expensive parts of the ZED X + ZED Box bundle (the Jetson SoC, the GMSL2 capture path, the SVO format, the AOA edge-box networking) exist to run and stream on-device VIO, which the reconstructor does not need.
+- What leaves the box is exactly `rig0/frames.csv` + stereo JPEG pairs + per-rig factory calibration; nothing in that contract is ZED-specific.
+- Any stereo rig that satisfies three hardware requirements can replace the ZED X with zero change to the reconstructor or localizer:
+  - **global shutter** — rolling shutter produces motion blur that makes captures unusable (confirmed empirically).
+  - **factory-exposed stereo intrinsics + extrinsics** — no unit-zero checkerboard step.
+  - **hardware-synced stereo** — soft-sync between separate cameras adds reprojection error.
+- A device that breaks the contract — a device that exposes only rectified depth, or an un-synced pair — is not a direct replacement and forces reconstructor-side work.
 
-**Constraint:** The capture camera is a swappable implementation detail behind that three-part output contract. Any stereo rig that satisfies three hardware requirements can replace the ZED X with zero change to the reconstructor or localizer: **global shutter** (rolling shutter produces motion blur that makes captures unusable — confirmed empirically), **factory-exposed stereo intrinsics + extrinsics** (no unit-zero checkerboard step), and **hardware-synced stereo** (soft-sync between separate cameras adds reprojection error). Metric scale comes from each rig's calibrated stereo baseline, so any swap that preserves a calibrated baseline preserves scale by construction.
+### Keep the tar payload immutable
 
-**Consequences:** A hardware change is contained to `src/zed/` and the on-box service; the reconstructor and localizer are insulated from the camera choice. Conversely, a device that breaks the contract — one that exposes only rectified depth, or an un-synced pair — is not a drop-in and forces reconstructor-side work. The reconstructor's existing multi-rig support (`rigs` as a `rig0`/`rig1`/… dict, each with its own baseline) means several synced stereo units on one host is also a contract-preserving swap, not a new capability.
+- Recording artifacts (`rig0/`, `frames.csv`, `manifest.json`, `*.svo2`) live in `CAPTURES_DIRECTORY / <id>/`. The artifacts are write-once after `stop_capture` finishes.
+- Mutable metadata (operator-chosen name + `recorded_at`) lives outside that directory in `CAPTURES_DIRECTORY / <id>.meta.json`, so the tar payload remains immutable. The tar payload's on-disk size matches the Content-Length declared by the static-file response for every byte.
+
+### Force `int64` in the OpenAPI schema for int32-overflowing values
+
+- Disk free bytes exceeds int32 on modern storage; force int64 in the OpenAPI schema so generated clients (notably openapi-generator's C#) emit `long`.
+- The format hint must go through Pydantic `Field(json_schema_extra=...)` — Litestar's OpenAPI generator reads the `Field(json_schema_extra=...)` path but ignores `pydantic.WithJsonSchema` markers.
 
 ## `frames.csv` schema
 
-ZED captures write `timestamp_ms,tx,ty,tz,gx,gy,gz`. `(tx, ty, tz)` is the SDK's `world_from_rig` translation (the camera0 center in the SDK's gravity-aligned world); `(gx, gy, gz)` is the unit down vector in the frame's rig-local coordinates, derived from the SDK's `world_from_rig` rotation and the IMAGE/OpenCV world's `+Y` down convention. Camera0 is the ref sensor with identity rig↔camera0, so it's also gravity-in-camera0. The reconstructor (placeframe repo, cross-repo contract) consumes the position as a pair-generation signal (spatial-neighbor source) and the gravity as a map-frame alignment signal — see placeframe's `workloads/reconstructor/AGENTS.md` "Map-frame alignment via per-frame gravity + first-frame origin" and "Pair generation".
+`placeframe_core.frames_csv` types the wire contract: the header constant, the field order, and the row format. The zed-capture writer serializes through that module (`zed.py` writes `FRAMES_CSV_HEADER` and formats rows via `format_frames_csv_row`); every placeframe-side parse goes through the same module, which rejects a header mismatch loudly at consume time. The `placeframe-core` pin uses placeframe's git SHA `04ae2581` via the root `[tool.uv.sources]` until placeframe publishes the next PyPI prerelease; the pin then returns to the exact-version pin.
+
+The module encodes the field layout but not the field semantics:
+
+- `timestamp_ms` comes from the ZED SDK's clock. The value is absolute-unreliable (see "Treat the box's wall clock as untrusted end-to-end"); consumers read it only for relative ordering and pair generation.
+- `(tx, ty, tz)` is the SDK's `world_from_rig` translation: the camera0 center in the SDK's gravity-aligned world. Camera0 is the ref sensor with identity rig↔camera0.
+- `(qx, qy, qz, qw)` is the SDK's `world_from_rig` rotation quaternion, **xyzw order, scalar last**. The SDK world frame follows the IMAGE/OpenCV convention (+Y down) — the same convention the manifest's `axis_convention` declares.
+- The SfM-side `frames.txt` is a different file. The reconstructor writes `frames.txt` from bundle-adjustment output, with Hamilton **wxyz** (scalar-first) quaternion order. Do not conflate `frames.csv` and `frames.txt`.
+
+The phone-side writer is `CaptureManager.cs` in placeframe's npm-published Unity package. That writer hardcodes the header string and does not consume the module. A format change in `placeframe_core.frames_csv` requires a matched change in `CaptureManager.cs`.
 
 ## Reading box-side logs from Loki
 
-Box containers log via OTLP (gRPC) to `OTEL_EXPORTER_OTLP_ENDPOINT` (`http://127.0.0.1:4317`, the box-side Alloy `aoa-alloy`), which forwards to the box-side Loki `aoa-loki` (`127.0.0.1:3100`). The OTLP pipeline maps each service's `service.name` resource attribute to the `service_name` Loki label, so box logs land under `service_name="zed-capture"`; the box's hardware serial rides as the `instance` label (from `ZED_BOX_ID`, set by `install-zed`).
-
-The phone forwards box logs to the backend Loki via `LogDrainController` (`apps/CaptureTool/Assets/Scripts/Capture/LogDrainController.cs`). While logged in, it queries `aoa-loki` over the AOA pipe (`GET /loki/api/v1/query_range?query={service_name=~".+"}`, cursor-based on nanosecond timestamps, 1h max lookback) and pushes the returned streams to `{apiUrl}/loki/api/v1/push` (through host-Caddy, authed by the shared backend handler). Timestamps are restamped to phone wall-time at drain — the box boots at 1970 with no RTC, so the offset is `phone_now` minus the box clock read from the query response `Date` header — but labels are untouched, so box-Alloy's `service_name="zed-capture"` stream survives the hop into the backend Loki. The ingestion edge and everything past it are placeframe territory (cross-repo): read the drained stream in placeframe's Grafana or with its `loki-query` tool, not from this repo.
-
-The stream is empty when the phone isn't draining: no AOA link, not logged in, or `aoa-loki` has nothing newer than the drain cursor. To read box logs on the box itself, query `aoa-loki` directly (`wget -qO- 'http://127.0.0.1:3100/loki/api/v1/query_range?query=%7Bservice_name%3D~%22.%2B%22%7D'`) or tail `sudo docker logs -f $(sudo docker ps -q --filter name=zed-capture)`.
-
-**On-box logging config.** `src/logging_config.py` (imported first by `src/__init__.py`, before Litestar acquires any logger) calls `placeframe_common.configure_logging("zed-capture", instance_id=ZED_BOX_ID, log_file_path=/var/log/zed-capture/app.jsonl, uvicorn_logger_handlers=True)`. That installs three handlers on the root and `uvicorn`/`uvicorn.access`/`uvicorn.error` loggers: a stderr `StreamHandler` (→ `docker logs`), an OTLP handler (→ `aoa-alloy`, the Loki path above, active whenever `OTEL_EXPORTER_OTLP_ENDPOINT` is set), and a `RotatingFileHandler` writing `/var/log/zed-capture/app.jsonl` — a local on-box copy, independent of the OTLP path. `print()` calls and native ZED SDK stderr (e.g. `NvVideo:` lines) bypass `logging` entirely and reach only `docker logs`.
-
-Important: `main.py` passes `service_name="zed-capture"` to `create_litestar_app(...)`; the helper's internal `configure_logging` call no-ops on the service already configured by the package init, and the helper itself passes `logging_config=None` to Litestar. **Do not pass `--log-config` to uvicorn.** Litestar's default `LoggingConfig` (used when `logging_config` is `Empty`) calls `dictConfig` at app construction time and replaces the root logger's handlers with a single `QueueHandler` whose listener has its own pretty-print stream handler — no file output, no OTLP export. That clobbers what `logging_config.py` set up. We landed here once already (the bug surfaced as `Capturing frame` and other `src.zed.zed` log calls landing in `docker logs` but not in `app.jsonl`); the parent walk in a thread-side probe was the smoking gun (root having only `[<QueueHandler (DEBUG)>]`). A `--log-config` flag would just add a second config-application step that Litestar then overwrites anyway; the only durable fix is to own the config in Python and tell Litestar to do nothing.
+- Box logs reach the box-side Loki `aoa-loki` (`127.0.0.1:3100`) via OTLP to `aoa-alloy` and carry the label `service_name="zed-capture"`.
+- `src/logging_config.py` installs the three on-box handlers (stderr → `docker logs`, OTLP, a rotating local `/var/log/zed-capture/app.jsonl`).
+- `print()` calls and native ZED SDK stderr (e.g. `NvVideo:` lines) bypass `logging` entirely and reach only `docker logs`.
+- The app drains the stream to the backend Loki via `LogDrainController` (box-time paging and restamp: see "Treat the box's wall clock as untrusted end-to-end").
+- The drained stream in backend Loki is empty while the app is not draining.
+- The ingestion edge and everything past the ingestion edge belong to placeframe (cross-repo): read the drained stream in placeframe's Grafana or with placeframe's `loki-query` tool, not from this repo.
+- **Do not pass `--log-config` to uvicorn.** Litestar's default `LoggingConfig` (used when `logging_config` is `Empty`) calls `dictConfig` at app construction time and replaces the root logger's handlers with a single `QueueHandler`. The single `QueueHandler` provides no file output and no OTLP export. The replacement overwrites what `src/logging_config.py` set up.
+- The bug surfaced as `Capturing frame` and other `src.zed.zed` log calls appearing in `docker logs` but not in `app.jsonl`. The decisive evidence was the root logger having only `[<QueueHandler (DEBUG)>]`.
+- The only durable fix is to control the logging config in Python — `src/logging_config.py`, imported first by `src/__init__.py` — and pass `logging_config=None` to Litestar via `create_litestar_app`.
+- `create_litestar_app`'s internal `configure_logging` call no-ops because `src/logging_config.py` already configured the service.

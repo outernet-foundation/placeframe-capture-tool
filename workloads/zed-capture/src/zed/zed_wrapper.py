@@ -22,12 +22,6 @@ def set_from_svo_file(init: sl.InitParameters, path: str) -> None:
     init.set_from_svo_file(path)
 
 
-# The single source of the service's SDK open parameters. install-zed's
-# camera-open probe runs this same builder inside the container, so the
-# offline assertion exercises the real open path and the depth-model
-# optimization the service's depth mode needs happens at install time — a
-# fresh box or an SDK/depth-mode bump otherwise lands a multi-minute TensorRT
-# optimization on the first field start instead.
 def build_init_parameters() -> sl.InitParameters:
     init = sl.InitParameters()
     init.camera_resolution = sl.RESOLUTION.HD1080
@@ -41,12 +35,6 @@ def build_init_parameters() -> sl.InitParameters:
     return init
 
 
-# The single source of the service's positional-tracking parameters, for the
-# same reason as build_init_parameters: install-zed's camera-open probe
-# enables tracking with these exact parameters, so a missing tracker model
-# (the SDK downloads positional_tracking_2.2.model on demand — the box is
-# offline and it is seeded at install) fails the install's closing assertion,
-# not the first field start.
 def build_positional_tracking_parameters() -> sl.PositionalTrackingParameters:
     tracking = sl.PositionalTrackingParameters()
     tracking.enable_imu_fusion = True

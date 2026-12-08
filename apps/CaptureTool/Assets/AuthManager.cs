@@ -25,9 +25,7 @@ namespace Placeframe.Client
         private static IDisposable _connectSubscription;
         private static IDisposable _loginSubscription;
 
-        // Discovery is a single quick GET; unlike the long-lived API client (whose timeout is
-        // infinite so uploads/reconstructions aren't cut off), it needs a finite bound so an
-        // unreachable host surfaces as a connect error instead of hanging the Connect button.
+        // finite bound: an unreachable host must surface as a connect error, not hang the Connect button
         private static readonly TimeSpan DiscoveryTimeout = TimeSpan.FromSeconds(15);
 
         public static void Initialize()
@@ -46,11 +44,6 @@ namespace Placeframe.Client
             _loginTask.Cancel();
         }
 
-        // Every backend-bound HttpClient shares this transport chain (logging, upload progress
-        // tracking, actual socket); authorization handlers wrap it as the outermost layer. On
-        // device the socket layer is the vendored-OkHttp JNI channel (platform TLS with session
-        // resumption, one multiplexed HTTP/2 connection, stale-connection retry); the editor and
-        // non-Android builds keep the Mono HttpWebRequest leaf, which has no JNI to delegate to.
         private static HttpMessageHandler CreateTransportHandler() =>
             new LoggingHttpHandler
             {
@@ -98,9 +91,7 @@ namespace Placeframe.Client
                 App.state.loginRequested.value = true;
         }
 
-        // Hits the unauthenticated /server-info before any authenticated client exists so the
-        // auth mode and (under keycloak) the OIDC token endpoint and client id come from the
-        // server rather than being guessed or hardcoded.
+        // unauthenticated /server-info: auth mode, token endpoint, and client id come from the server
         private static async UniTask<ServerInfo> Discover(string apiUrl, CancellationToken cancellationToken)
         {
             var api = new DefaultApi(
@@ -183,16 +174,14 @@ namespace Placeframe.Client
 
             if (exception is PlaceframeApiClient.Client.ApiException apiException)
             {
-                // ErrorContent is set only when a real HTTP error status came back (wrong host,
-                // proxy interstitial, or a Placeframe server too old to expose /server-info).
+                // ErrorContent is set only when a real HTTP error status came back (wrong host, proxy interstitial, too-old server)
                 if (apiException.ErrorContent is string errorBody)
                 {
                     string detail = errorBody.Length > 200 ? errorBody[..200] : errorBody;
                     return $"This doesn't look like a Placeframe server — it answered HTTP {apiException.ErrorCode}: {detail}";
                 }
 
-                // A 2xx answer whose body failed to deserialize; the generated client wraps the
-                // parser's exception message as ApiException(500, message) with null ErrorContent.
+                // 2xx whose body failed to deserialize: generated client wraps it as ApiException(500, message), null ErrorContent
                 return $"The server answered, but its reply couldn't be read: {apiException.Message}";
             }
 

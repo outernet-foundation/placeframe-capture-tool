@@ -12,10 +12,6 @@ from tempfile import mkdtemp
 import usb1
 from pythonjsonlogger.json import JsonFormatter
 
-# AOA host: handshakes a connected Android phone into accessory mode,
-# pipes its bulk endpoints to a local TCP socket.
-# https://source.android.com/docs/core/interaction/accessories/aoa
-
 AOA_VID = 0x18D1  # Google
 AOA_PIDS = (0x2D00, 0x2D01, 0x2D04, 0x2D05)  # accessory variants (with/without ADB, with/without audio)
 
@@ -211,8 +207,7 @@ def _ensure_accessory(context: usb1.USBContext) -> usb1.USBDeviceHandle | None:
     if not success:
         return None
 
-    # Phone re-enumerates with the AOA pid. Slow phones (Pixels in low-power)
-    # can take >3 s; bounded retry rather than a fixed sleep.
+    # Phone re-enumerates with the AOA pid.
     deadline = time.monotonic() + POST_HANDSHAKE_TIMEOUT_S
     while time.monotonic() < deadline:
         time.sleep(POST_HANDSHAKE_POLL_S)
@@ -302,9 +297,7 @@ def _do_handshake(handle: usb1.USBDeviceHandle) -> bool:
 
 
 def _open_bulk_endpoints(handle: usb1.USBDeviceHandle) -> tuple[int, int] | None:
-    # Detach any kernel driver auto-bound to interface 0 before claiming. No explicit
-    # setConfiguration() — the kernel configures the device at enumeration, and an extra
-    # SET_CONFIGURATION trips EIO on the accessory+ADB variants (pid 0x2d01 / 0x2d05).
+    # Detach any kernel driver auto-bound to interface 0 before claiming.
     if handle.kernelDriverActive(0):
         handle.detachKernelDriver(0)
 
@@ -435,10 +428,6 @@ def _shutdown_quietly(connection: socket.socket) -> None:
 
 
 def _reset_device(handle: usb1.USBDeviceHandle) -> None:
-    # USB port reset invalidates the phone-side accessory FD; without this
-    # OkHttp's pooled h2c session survives an upstream TCP tear-down and
-    # desyncs with the next upstream connection, causing a protocol-error
-    # feedback loop.
     try:
         handle.resetDevice()
     except usb1.USBError as exception:
