@@ -126,7 +126,7 @@
 
 ## `frames.csv` schema
 
-`placeframe_core.frames_csv` types the wire contract: the header constant, the field order, and the row format. The zed-capture writer serializes through that module (`zed.py` writes `FRAMES_CSV_HEADER` and formats rows via `format_frames_csv_row`); every placeframe-side parse goes through the same module, which rejects a header mismatch loudly at consume time. The `placeframe-core` pin uses placeframe's git SHA `04ae2581` via the root `[tool.uv.sources]` until placeframe publishes the next PyPI prerelease; the pin then returns to the exact-version pin.
+`placeframe_core.frames_csv` types the wire contract: the header constant, the field order, and the row format. The zed-capture writer serializes through that module (`zed.py` writes `FRAMES_CSV_HEADER` and formats rows via `format_frames_csv_row`); every placeframe-side parse goes through the same module, which rejects a header mismatch loudly at consume time. The `placeframe-core` pin is the exact PyPI prerelease version, matching every other placeframe registry pin.
 
 The module encodes the field layout but not the field semantics:
 
