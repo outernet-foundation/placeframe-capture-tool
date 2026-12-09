@@ -12,19 +12,6 @@ using UnityEngine;
 
 namespace Placeframe.Client
 {
-    // Internet-bound leaf transport for Android, delegating to the vendored
-    // OkHttp via io.placeframe.android.InternetHttpChannel (JNI marshaling
-    // shaped like AndroidAoaHttpHandler's). Replaces the Mono HttpWebRequest
-    // leaf on device: platform TLS with session resumption, one multiplexed
-    // HTTP/2 connection to the server instead of a fresh handshake per
-    // request, and an in-library retry when a pooled connection turns out to
-    // be dead. Editor and non-Android builds keep ProgressReportingHttpHandler.
-    // The upload progress contract carries over: the Draining phase buffers
-    // the whole body into RAM with ticks (DrainingBuffer + UploadProgressTicker
-    // are shared with the Mono leaf), the Sending phase writes the buffered
-    // bytes from Java while this side polls the sent-bytes counter on the
-    // reporting layer's own 200ms throttle cadence, and a final 100% report
-    // fires when the response headers arrive.
     public sealed class AndroidInternetHttpHandler : HttpMessageHandler
     {
         private static readonly TimeSpan ProgressPollInterval = TimeSpan.FromMilliseconds(200);
@@ -69,10 +56,6 @@ namespace Placeframe.Client
             {
                 if (isUpload)
                 {
-                    // Retry-on-connection-failure can replay the body from
-                    // zero, so the counter is an absolute position: a smaller
-                    // reading means the Java side restarted the write, and no
-                    // tick fires until the position passes the old mark.
                     long sentBytes = 0;
                     while (!sendTask.Status.IsCompleted())
                     {
@@ -103,9 +86,6 @@ namespace Placeframe.Client
             }
         }
 
-        // The Draining phase of the upload progress contract: buffer the
-        // whole body before any wire write so the send is a single known-
-        // length byte array, ticking progress while the buffer fills.
         private static async Task<(byte[] body, UploadProgressTicker ticker)> DrainForSendAsync(
             HttpContent content,
             IProgress<UploadProgress> progress,
@@ -206,10 +186,6 @@ namespace Placeframe.Client
             }
             catch (AndroidJavaException exception)
             {
-                // The request layer above keys transient-failure handling on
-                // HttpRequestException (poll loops catch it; LoggingHttpHandler
-                // logs it as a transient throw), so Java-side IOExceptions
-                // surface as the same type the Mono leaf raised.
                 if (cancellationToken.IsCancellationRequested)
                     throw new OperationCanceledException(cancellationToken);
                 throw new HttpRequestException(exception.Message, exception);

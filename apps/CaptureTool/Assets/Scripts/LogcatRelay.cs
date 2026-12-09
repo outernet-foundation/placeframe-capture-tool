@@ -4,17 +4,8 @@ using UnityEngine;
 
 namespace Placeframe.Client
 {
-    // Bridges Android logcat into the existing Serilog -> Loki path so phone-side
-    // diagnosis of USB / accessory events does not require an adb cable. The
-    // androidlib's logcat process needs android.permission.READ_LOGS to see
-    // tags from other processes (system_server's UsbHostManager etc.); without
-    // it, the reader still runs but only surfaces this app's own lines.
     public static class LogcatRelay
     {
-        // Tag whitelist. Scoped to USB / accessory framework tags because raw
-        // logcat is too chatty to ship to Loki wholesale. The trailing *:S
-        // silences every other tag at the logcat process boundary so unwanted
-        // lines never cross the JNI boundary.
         private static readonly string[] TagFilters =
         {
             "UsbHostManager:V",
@@ -24,9 +15,6 @@ namespace Placeframe.Client
             "UsbHostController:V",
             "UsbPortManager:V",
             "UsbDescriptorParser:V",
-            // OkHttp HTTP/2 frame trace, emitted by AoaAccessoryClient's static
-            // initializer when it pipes okhttp3.internal.http2.Http2's JUL
-            // logger to logcat under this tag.
             "OkHttpH2:V",
             "*:S",
         };
@@ -68,8 +56,6 @@ namespace Placeframe.Client
             _proxy = null;
         }
 
-        // AndroidJavaProxy dispatches from the Java background reader thread.
-        // Serilog and the LokiSink are thread-safe so no main-thread hop here.
         private sealed class LineListenerProxy : AndroidJavaProxy
         {
             public LineListenerProxy() : base("io.placeframe.android.LogcatReader$LineListener") {}

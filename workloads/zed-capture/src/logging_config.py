@@ -3,13 +3,6 @@ from pathlib import Path
 
 from placeframe_common.logging_config import configure_logging
 
-# Module-level invocation. Imported by src/__init__.py so logging is set up
-# before any other application module (including litestar) is imported and
-# acquires loggers. Don't pass --log-config to uvicorn — Litestar's default
-# LoggingConfig runs second and would clobber our handlers (replaces root with
-# its own QueueHandler). create_litestar_app() passes logging_config=None to
-# Litestar itself, and its internal configure_logging call no-ops because this
-# module already configured the service.
 _log_directory = Path(environ.get("ZED_LOG_DIR", "/var/log/zed-capture"))
 LOG_FILE_NAME = "app.jsonl"
 LOG_FILE_PATH = configure_logging(

@@ -3,11 +3,6 @@ from socket import AF_UNIX, SOCK_STREAM, socket
 from sys import stderr
 from time import monotonic, sleep
 
-# The SDK reaches the sensors through all four: argus_socket is nvargus-daemon;
-# nvscsock and camsock are the zed_x_daemon (GMSL) sockets; imu_daemon.sock is
-# IMU_Daemon's and the only socket path compiled into libsl_zed.so — without
-# it Camera.open fails with "Failed to connect to daemon socket" (ENOENT) and
-# CAMERA MOTION SENSORS NOT DETECTED.
 CAMERA_SOCKETS = (
     Path("/tmp/argus_socket"),
     Path("/tmp/nvscsock"),

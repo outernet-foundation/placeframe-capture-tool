@@ -184,9 +184,6 @@ namespace Placeframe.Client
             {
                 var type = capture.type.value;
 
-                // Progress<T> captures the current SynchronizationContext at construction;
-                // Upload runs on the main thread, so reports marshal back to the main thread
-                // regardless of which worker the handler chain reports from.
                 var progress = new Progress<UploadProgress>(p =>
                 {
                     capture.clientUploadPhase.value = p.Phase;

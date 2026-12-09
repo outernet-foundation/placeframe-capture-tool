@@ -13,10 +13,6 @@ using ObserveThing;
 using Placeframe.Client;
 #endif
 
-// Lives outside ZedCaptureController to keep zedStatus out of scope.
-// Conditioning the drain on AOA reachability would cancel the loop on cable
-// flaps and reset the cursor on recovery, discarding exactly the failure-window
-// logs needed to debug AOA cold-starts.
 public static class LogDrainController
 {
 #if UNITY_EDITOR || !UNITY_ANDROID
@@ -41,10 +37,6 @@ public static class LogDrainController
     private const float logDrainIdlePollIntervalSeconds = 5f;
     private static readonly TimeSpan logDrainMaxLookback = TimeSpan.FromHours(1);
 
-    // LogQL matcher selecting every stream box-Alloy writes to box-Loki. The
-    // OTLP pipeline maps each container's `service.name` resource attribute to
-    // the `service_name` label, so this matches all box containers without an
-    // explicit allowlist.
     private const string boxLokiQuery = "{service_name=~\".+\"}";
     private const string boxLokiQueryPath = "/loki/api/v1/query_range";
     private const string boxLokiBuildInfoPath = "/loki/api/v1/status/buildinfo";
@@ -108,8 +100,7 @@ public static class LogDrainController
         if (!App.state.loggedIn.value)
             return;
 
-        // Built here, not in Initialize, because the backend auth handler is minted by login —
-        // it does not exist until we are logged in.
+        // built here, not in Initialize: the backend auth handler is minted by login
         hostLokiHttpClient?.Dispose();
         hostLokiHttpClient = new HttpClient(AuthManager.HttpMessageHandler);
 
@@ -146,10 +137,6 @@ public static class LogDrainController
 
     private static async UniTask<bool> LogDrainOnce(CancellationToken cancellationToken)
     {
-        // box-Loki stamps entries with the box clock (boots at 1970, no RTC), so the window
-        // below is box time, not phone time. Read the box clock from buildinfo's Date header —
-        // it takes no time params, so it is safe at any clock (a windowed query misparses a 1970
-        // clock into a 30d-limit rejection). Entries are converted back to phone time only at push.
         long boxNowNs;
         string clockUrl = new Uri(boxHttpClient.BaseAddress, boxLokiBuildInfoPath).ToString();
         using (var clockRequest = new HttpRequestMessage(HttpMethod.Get, clockUrl))
@@ -181,9 +168,6 @@ public static class LogDrainController
         if (endNs <= startNs)
             return false;
 
-        // Query box-Loki via box-Caddy over the AOA pipe, in box time. start/end go as RFC3339Nano,
-        // not integer nanoseconds: Loki reads a small integer (a near-epoch 1970 boot clock) as
-        // seconds, inflating the window past its 30-day max and rejecting the query with 400.
         string queryUrl = new Uri(boxHttpClient.BaseAddress, boxLokiQueryPath)
             + $"?query={Uri.EscapeDataString(boxLokiQuery)}"
             + $"&start={Uri.EscapeDataString(ToRfc3339Nano(startNs))}"
@@ -228,8 +212,6 @@ public static class LogDrainController
         if (entryCount == 0)
             return false;
 
-        // Push to host-Loki through host-Caddy. Timestamps are restamped to phone time above;
-        // labels are untouched. hostLokiHttpClient carries the backend auth policy in its handler.
         string apiUrl = App.state.settings.apiUrl.value;
         string pushUrl = $"{apiUrl}{hostLokiPushPath}";
         string pushBody = JsonConvert.SerializeObject(new { streams });

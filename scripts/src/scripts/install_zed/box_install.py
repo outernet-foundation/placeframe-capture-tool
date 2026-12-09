@@ -104,14 +104,6 @@ def install_box(build: bool, service_shas: dict[str, str], lock_entries: dict[st
     logger.info("connecting_to_box", extra={"target": BOX_SSH_TARGET})
     bash(f"ssh {SSH_OPTIONS} -fN {BOX_SSH_TARGET}")
     try:
-        # Refresh the passwordless-sudo rule. `sudo -n install` overwrites the
-        # file with identical content on subsequent runs, so this is naturally
-        # idempotent; no content-comparison check is needed. The `-n` flag
-        # fails loudly instead of prompting if NOPASSWD isn't in effect,
-        # which surfaces a stale or missing rule as a script-fatal error
-        # rather than silently degrading to interactive. On an already-
-        # bootstrapped box this step's real job is propagating SUDOERS_RULE
-        # evolution across installer versions.
         logger.info("refreshing_sudoers_rule")
         ssh_quiet("cat > /tmp/install-zed.sudoers", stdin_text=SUDOERS_RULE + "\n")
         ssh_quiet("sudo -n install -m 0440 -o root -g root /tmp/install-zed.sudoers /etc/sudoers.d/install-zed")
@@ -151,7 +143,7 @@ def install_box(build: bool, service_shas: dict[str, str], lock_entries: dict[st
         ssh_quiet(f"sudo systemctl enable --now {L4T_USB_DEVICE_MODE_UNIT}")
         _defuse_gadget_default_route()
 
-        # Strip the JetPack desktop to a headless appliance; see _strip_to_appliance.
+        # Strip the JetPack desktop to a headless appliance.
         _strip_to_appliance()
 
         # Add the box's hostname to /etc/hosts so sudo doesn't reverse-DNS each call.
@@ -167,9 +159,7 @@ def install_box(build: bool, service_shas: dict[str, str], lock_entries: dict[st
         host_ip = ssh_output("echo $SSH_CLIENT").split()[0]
 
         # Acquire container images: host pulls + save|load across the cable
-        # (default), or cross-compile via the local registry (--build). The
-        # stock observability images are never built locally — digest-pinned
-        # mirror pulls shipped from the host in both modes.
+        # (default), or cross-compile via the local registry (--build).
         images = _acquire_images(host_ip, build, service_shas, lock_entries)
 
         # Ship the compose file and supporting scripts. The aoa-alloy /
@@ -190,10 +180,7 @@ def install_box(build: bool, service_shas: dict[str, str], lock_entries: dict[st
         # Write the .env that compose reads: built-image refs + every SHA-keyed
         # variable compose.rig.yml references (one per box image; ZED_CAPTURE_SHA
         # also feeds SERVICE_VERSION) + the stock-image ship tags + box
-        # hardware id for log tagging. The stock pair is referenced by its
-        # transport tag, not the digest pin: docker load synthesizes its own
-        # RepoDigest instead of restoring the registry one, so a digest ref
-        # cannot resolve on the box — the pin governs the host pull.
+        # hardware id for log tagging.
         box_shas = {service.sha_key: service_shas[service.sha_key] for service in ZED_SERVICES}
         stock_images = {image.image_env: lock_entries[image.image_env] for image in ZED_STOCK_IMAGES}
         stock_ship_tags = {key: _ship_tag(value) for key, value in stock_images.items()}
@@ -219,36 +206,23 @@ def install_box(build: bool, service_shas: dict[str, str], lock_entries: dict[st
         logger.info("enabling_camera_daemons")
         ssh_quiet("sudo systemctl enable --now nvargus-daemon zed_x_daemon")
 
-        # Direct compose (not `systemctl restart placeframe-zed.service`): the
-        # unit's wait_for_zed_camera ExecStartPre would gate the deploy on the
-        # daemons' boot timing, which the install's own ordering already
-        # handles.
+        # Direct compose, not systemctl restart — ExecStartPre's camera wait would gate on daemon boot timing.
         logger.info("redeploying_compose_stack", extra={"compose": REMOTE_COMPOSE})
         ssh_quiet(f"sudo docker compose -f {REMOTE_COMPOSE} down --remove-orphans")
         ssh_quiet(f"sudo docker compose -f {REMOTE_COMPOSE} up -d")
 
-        # Seed the per-camera factory calibration after the stack is up: the
-        # serial probe execs into the running container, and the settings
-        # bind is a directory mount — a conf seeded now is visible to the
-        # running container without a recreate.
+        # Seeded post-`up`: the probe execs into the running container; directory binds need no recreate.
         _seed_camera_calibration()
 
         # Seed the SDK's download-on-demand models the same way, before the
         # closing assertion opens with NEURAL_LIGHT and enables tracking.
         _seed_sdk_models()
 
-        # Tripwire: nothing in install-zed adds a default route, and the
-        # camera-open assertion below only proves the offline posture if the
-        # box actually is offline.
+        # Tripwire: the camera-open assertion below only proves the offline posture if the box actually is offline.
         if ssh_output("ip route show default").strip():
             _abort(BOX_HAS_DEFAULT_ROUTE)
 
-        # Offline camera-open assertion. With the seeded calibration, the
-        # seeded tracker model, the baked .isp profiles, and
-        # ZED_SDK_DISABLE_DOWNLOAD there is no download path left, so a
-        # successful open + tracking enable proves the offline posture
-        # end-to-end. Failure is fatal — the propagated SDK error is the
-        # diagnostic — rather than deferring a broken rig to first capture.
+        # Offline camera-open assertion — failure is fatal, the propagated SDK error is the diagnostic.
         logger.info("verifying_offline_camera_open")
         ssh_run(CAMERA_OPEN_PROBE)
 
@@ -259,14 +233,6 @@ def install_box(build: bool, service_shas: dict[str, str], lock_entries: dict[st
 
 
 def _defuse_gadget_default_route() -> None:
-    # Stock L4T behavior: runtime-start.sh runs on every gadget link-up (a
-    # udev rule fires it) and adds `default gw ${net_ipv4_defroute_router}`
-    # pointing at the host. Blanking the config variable is the scripts' own
-    # documented way to suppress that, and the runtime guard then never
-    # fires — durable across replugs, unlike deleting the route alone. The
-    # route already installed by this boot's link-up still gets dropped;
-    # never restart the gadget service to achieve that, it would bounce the
-    # link the install itself rides.
     config = ssh_output(f"cat {L4T_USB_DEVICE_MODE_CONFIG}")
     if re.search(r"^net_ipv4_defroute_router=$", config, re.MULTILINE):
         logger.info("gadget_default_route_already_defused")
@@ -279,30 +245,6 @@ def _defuse_gadget_default_route() -> None:
 
 
 def _strip_to_appliance() -> None:
-    # The stock JetPack image boots to a GNOME desktop, but the product flow is
-    # cable-to-laptop then install-zed; nobody sits at the box with HDMI and a
-    # keyboard. The desktop session is not just dead weight: its volume-monitor
-    # probers (gvfs-mtp / gvfs-afc / gvfs-gphoto2 / gvfs-udisks2) call
-    # libusb_open and read descriptors against every newly-enumerated USB
-    # device. Against an AOA-mode phone those reads stall the kernel's 5s
-    # USB_CTRL_GET_TIMEOUT and trip usb_reset_and_verify_device(), which
-    # invalidates the accessory FD the user already granted and forces Android
-    # to fire a second UsbConfirmActivity dialog inside the app.
-    #
-    # Four actions strip the premise: (a) set the default target to
-    # multi-user.target, dropping gdm and the entire graphical session; (b) mask
-    # the consumer-USB / desktop / auto-update system units
-    # (APPLIANCE_SYSTEM_UNITS_TO_MASK); (c) --global mask the gvfs + evolution
-    # user units (APPLIANCE_USER_UNITS_TO_MASK) so they stay off even if a
-    # maintenance user shells in interactively; (d) overwrite the login banners
-    # so plugging in HDMI shows a signal, not a black screen. nvargus-daemon and
-    # zed_x_daemon are left running — the compose stack binds their IPC sockets.
-    #
-    # Strip-the-premise was chosen over symptomatic udev VID filtering. A VID
-    # filter would silence this one dialog-respawn but leave the whole
-    # consumer-USB-monitoring stack running on hardware that has no business
-    # running it; the next latent conflict (fwupd auto-upgrading, snapd
-    # refreshing, PackageKit holding the apt lock) would land in the same place.
     current_target = ssh_output("systemctl get-default").strip()
     if current_target == APPLIANCE_DEFAULT_TARGET:
         logger.info("appliance_default_target_already_set", extra={"target": current_target})
@@ -329,17 +271,6 @@ def _strip_to_appliance() -> None:
 
 
 def _ensure_key_access() -> None:
-    # First-contact bootstrap. A virgin box has neither our SSH key nor
-    # passwordless sudo, and the steps that would install them (the `sudo -S`
-    # bootstrap below, the `sudo -n` rule refresh in install_box) both run
-    # over ssh with no TTY — stock sudo refuses to prompt there, so a
-    # fresh box dies mid-flight. One password-authenticated session installs
-    # both halves: the pubkey into authorized_keys and the SUDOERS_RULE
-    # constant into /etc/sudoers.d/install-zed. On every bootstrapped box only
-    # the guard runs — no password tried, nothing prompted. The guard probes
-    # with a command from SUDOERS_RULE's own list: `sudo -n true` would be
-    # denied even on a bootstrapped box (`true` is not in the rule), so a
-    # listed no-op is the honest dormancy probe.
     _ensure_box_host_key()
     if bash_check(f"ssh {SSH_TRUST} -o BatchMode=yes -o ConnectTimeout=5 {BOX_SSH_TARGET} sudo -n systemctl --version"):
         return
@@ -351,13 +282,6 @@ def _ensure_key_access() -> None:
 
 
 def _ensure_box_host_key() -> None:
-    # TOFU with reset. Host-key pinning defends against network MITM, which
-    # the point-to-point micro-B cable cannot carry, and every L4T gadget
-    # device answers at this same address — so a mismatch against the
-    # installer-owned known_hosts can only mean a different or reflashed
-    # box since the last install from this checkout. Resetting the file is
-    # zero-collateral (nothing outside the installer reads it); a mismatch
-    # surviving the reset is a state the cable topology cannot produce.
     logger.info("recording_box_host_key")
     if _box_host_key_matches():
         return
@@ -383,16 +307,6 @@ def _box_host_key_matches() -> bool:
 
 
 def _bootstrap_box_access(password: str) -> bool:
-    # The password rides env -> SSH_ASKPASS helper -> ssh's password prompt,
-    # never a command line (bashrun logs commands, not stdin/env) and only over
-    # the encrypted channel. SSH_ASKPASS_REQUIRE=force (OpenSSH >= 8.4) makes
-    # ssh use the helper even with a terminal attached,
-    # StrictHostKeyChecking=accept-new auto-accepts the first connection's host
-    # key, and PubkeyAuthentication=no forces the password path so a pass
-    # actually proves the password. A `Permission denied` on the first call is
-    # the one failure that returns False — the caller retries with an
-    # operator-entered password; every other failure (transport drop, askpass
-    # trouble) raises loudly instead of masquerading as a wrong password.
     public_key = SSH_KEY.with_suffix(".pub").read_text()
     with tempfile.TemporaryDirectory() as temp_directory:
         askpass_helper = Path(temp_directory) / "install-zed-askpass"
@@ -421,9 +335,7 @@ def _bootstrap_box_access(password: str) -> bool:
                 raise
             return False
 
-        # The rule rides stdin and the same `sudo install` mechanism the
-        # refreshing_sudoers_rule step uses — it never passes through a
-        # remote shell parse, so SUDOERS_RULE needs no quoting at all.
+        # The rule rides stdin — never a remote shell parse, so SUDOERS_RULE needs no quoting.
         bash_output(
             f"ssh {auth_options} {BOX_SSH_TARGET} {shlex.quote(sudoers_stage)}",
             stdin_text=f"{SUDOERS_RULE}\n",
@@ -454,12 +366,7 @@ def _ensure_arm64_emulation() -> None:
     if handler.exists() and handler.read_text().startswith("enabled"):
         return
 
-    # binfmt_misc visibility is mount-scoped: a sandbox can sit on a kernel
-    # whose host-side docker daemon has qemu-aarch64 registered while the
-    # sandbox's own registry (or lack of a mount) shows nothing. The daemon
-    # is what actually executes the build's arm64 stages, so probe it
-    # directly before declaring the prerequisite missing — a 3MB arm64
-    # true-exit is the cheapest honest capability check.
+    # binfmt_misc is mount-scoped — probe the daemon that actually runs the build, not /proc.
     if bash_check("docker run --rm --platform linux/arm64 alpine:3.20 true"):
         return
 
@@ -541,10 +448,7 @@ def _pull_image_on_host(reference: str, platform: str | None = None) -> None:
 
 
 def _ship_images_to_box(tagged_references: list[str], stock_references: list[str]) -> None:
-    # A tarball needs a plain tagged ref per image, and the tag is also the
-    # box-side reference for the stock pair: docker load synthesizes its own
-    # RepoDigest instead of restoring the registry one, so a digest ref
-    # cannot resolve after the cable — the digest pin governs the host pull.
+    # Digest refs cannot resolve after docker load — stock images ship under the transport tag.
     save_references = list(tagged_references)
     for stock_reference in stock_references:
         tagged_reference = _ship_tag(stock_reference)
@@ -577,22 +481,7 @@ def _pull_image_from_registry(image: str) -> None:
 
 
 def _seed_camera_calibration() -> None:
-    # The box is offline forever, and SDK 5.2 GMSL cameras fail open() with
-    # CALIBRATION_FILE_NOT_AVAILABLE unless a local calibration exists — the
-    # EEPROM fallback is a 5.3 feature on post-May-2026 cameras. A local
-    # settings file is calibration source #1 on every SDK version, so the
-    # host (which has internet) fetches the per-SN factory conf once and
-    # seeds it into the box path compose bind-mounts at
-    # /usr/local/zed/settings. The serial comes from the camera itself: the
-    # GMSL init banner prints it even while open() fails on the missing
-    # calibration. The install is headless — an unreadable serial is fatal,
-    # no label-prompt fallback exists, and the camera is a prerequisite of
-    # the closing camera-open assertion anyway. The settings dir accumulates
-    # confs from every camera ever attached to the box, so "already seeded"
-    # means "the conf for THIS serial exists" — never "any SN*.conf exists".
-    # The trailing `2>&1 ; true` merges the banner into the captured stdout
-    # and swallows the probe's failure exit (the missing calibration is the
-    # expected failure here).
+    # The trailing 2>&1 ; true merges the banner into stdout and swallows the probe's expected failure.
     probe_output = ssh_output(f"{CAMERA_OPEN_PROBE} 2>&1 ; true")
     serial_match = re.search(r"Serial Number: S/N (\d+)", probe_output)
     if serial_match is None:
@@ -618,23 +507,11 @@ def _seed_camera_calibration() -> None:
 
 
 def _seed_sdk_models() -> None:
-    # One pass per SDK_MODELS entry — see constants.py for how the set is
-    # derived and re-derived.
     for model in SDK_MODELS:
         _seed_sdk_model(model)
 
 
 def _seed_sdk_model(model: SdkModel) -> None:
-    # The models are download-on-demand at first use, and the box is offline
-    # forever — same shape as the calibration seed. The sha256 check runs
-    # against the file already on the box (not just presence) because the
-    # models are SDK-version-coupled (the ZED_BASE_IMAGE digest in
-    # boatyard.lock.yml pins the SDK, the sha pins the models to it): a box
-    # re-flashed or an image re-pinned with a different SDK silently kept a
-    # stale model otherwise, and the failure would surface only at the
-    # closing assertion with an opaque SDK error. The resources bind is a
-    # directory mount, so a seeded file is visible to the running container
-    # without a recreate.
     target = f"{ZED_RESOURCES_DIR}/{model.filename}"
     if ssh_check(f"ls {target}"):
         actual = ssh_output(f"sha256sum {target}").split()[0]
