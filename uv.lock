@@ -674,7 +674,7 @@ dev = [
 
 [[package]]
 name = "placeframe-common"
-version = "2.0.0.dev1477"
+version = "2.0.0.dev1491"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "boto3" },
@@ -683,15 +683,15 @@ dependencies = [
     { name = "logger-conf", extra = ["otlp"] },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5a/ee/f89feb622f84b06239f8d1db6763f0931b7b065e1cb5ad0b0551ab59b3c4/placeframe_common-2.0.0.dev1477.tar.gz", hash = "sha256:df2c38386fb8ad017bf8c0dc81ba2cf8f78ba9a0d787de8f9eb5d3b94c11d7d3", size = 8118, upload-time = "2026-12-07T18:10:03.684Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d7/ce/731b350da204eae9331cfb847702f819be10dd35271501eb7afbff6e109e/placeframe_common-2.0.0.dev1491.tar.gz", hash = "sha256:d6316a4e527fac62f8d03e3487e1869eed97a8efa9ca709e051e8ed723b7a116", size = 8120, upload-time = "2026-12-09T17:01:19.554Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/af/1f/9119c8c6bf8473af0cb3f10a590565fb523f0ac42e95373475e39078f7b9/placeframe_common-2.0.0.dev1477-py3-none-any.whl", hash = "sha256:455e43598bd2a2e6ffce375e1a87a17491f937f0ba804e7a635fc93346f9f52c", size = 8322, upload-time = "2026-12-07T18:10:02.679Z" },
+    { url = "https://files.pythonhosted.org/packages/16/0f/9f9111346028c78bc996cde36da708bdfcfb8beed6a03e6c017ef398d1e9/placeframe_common-2.0.0.dev1491-py3-none-any.whl", hash = "sha256:d1107181eac0dd337205fbcbf2ca4adca3d4aa634909122027620d4bd8b3aa05", size = 8321, upload-time = "2026-12-09T17:01:18.863Z" },
 ]
 
 [[package]]
 name = "placeframe-core"
-version = "0.0.0.dev0"
-source = { git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcore&rev=04ae25810f9a5660859bc398e8f29f6934322c70#04ae25810f9a5660859bc398e8f29f6934322c70" }
+version = "2.0.0.dev1491"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "faiss-cpu" },
     { name = "h5py" },
@@ -699,6 +699,10 @@ dependencies = [
     { name = "pillow" },
     { name = "pydantic" },
     { name = "scipy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/68/41/9c86e7a29f3b4783c658d592920168c7de25d848c15209977d4a0e4b810b/placeframe_core-2.0.0.dev1491.tar.gz", hash = "sha256:3243944f18628562bf7f6da3a55bfdc4968e3b34d9164f6daff621f499447193", size = 15050, upload-time = "2026-12-09T17:01:21.768Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/65/6b/781075453cc8902e98beda8356aeb620dc01bdfe4a6c8445c4f7585f3632/placeframe_core-2.0.0.dev1491-py3-none-any.whl", hash = "sha256:955a92c0ce201c0ae77d72ff13e23e2ca1a154da61cf5accb862fe9cf6c30948", size = 17773, upload-time = "2026-12-09T17:01:20.834Z" },
 ]
 
 [[package]]
@@ -994,7 +998,7 @@ dependencies = [
 requires-dist = [
     { name = "bashrun", specifier = ">=0.1.0" },
     { name = "boatyard", specifier = ">=0.7.1" },
-    { name = "placeframe-common", specifier = "==2.0.0.dev1477" },
+    { name = "placeframe-common", specifier = "==2.0.0.dev1491" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "typer", specifier = ">=0.15" },
 ]
@@ -1146,8 +1150,8 @@ requires-dist = [
     { name = "litestar", specifier = ">=2.19.0" },
     { name = "numpy", specifier = ">=2.4.0" },
     { name = "pillow", specifier = ">=12.1.0" },
-    { name = "placeframe-common", specifier = "==2.0.0.dev1477" },
-    { name = "placeframe-core", git = "https://github.com/outernet-foundation/placeframe.git?subdirectory=packages%2Fpython%2Fcore&rev=04ae25810f9a5660859bc398e8f29f6934322c70" },
+    { name = "placeframe-common", specifier = "==2.0.0.dev1491" },
+    { name = "placeframe-core", specifier = "==2.0.0.dev1491" },
     { name = "pydantic", specifier = ">=2.0.0" },
     { name = "scipy", specifier = ">=1.16.1" },
     { name = "uvicorn", specifier = ">=0.35.0" },
