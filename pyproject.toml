@@ -15,7 +15,7 @@ dev = [
     "boatyard>=0.7.1",
     "openapi-client-codegen>=0.3",
     "python-devkit>=0.3",
-    "unity-devkit>=0.3",
+    "unity-devkit>=0.3.6",
 ]
 
 [tool.uv.workspace]

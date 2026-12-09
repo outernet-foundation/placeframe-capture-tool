@@ -669,7 +669,7 @@ dev = [
     { name = "python-devkit", specifier = ">=0.3" },
     { name = "ruff", specifier = ">=0.14.11,<0.15" },
     { name = "scripts", editable = "scripts" },
-    { name = "unity-devkit", specifier = ">=0.3" },
+    { name = "unity-devkit", specifier = ">=0.3.6" },
 ]
 
 [[package]]
@@ -1089,7 +1089,7 @@ wheels = [
 
 [[package]]
 name = "unity-devkit"
-version = "0.3.4"
+version = "0.3.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bashrun" },
@@ -1098,9 +1098,9 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/54/17/cc97bcd17b15f46f1f5ad54ee03cebdd0d9a44a63530290860b927eac63f/unity_devkit-0.3.4.tar.gz", hash = "sha256:8edd83229fe595decb480458fa4db611c411d57a69f53c18c8df59cde3083699", size = 16608, upload-time = "2026-10-22T16:09:20.666Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/03/47/d3feb550f27226a456cc7c4f6f19dfbc53e9a5344055d785e36856827e1a/unity_devkit-0.3.6.tar.gz", hash = "sha256:19df6bb5f5bd08104e5065fec63326c3bf30c0e3f7996287c135ecbfc4bf24d4", size = 19458, upload-time = "2026-12-09T19:14:02.73Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7c/fc/3d6cebbfba2a5dcdfed496bb44858206cd413fad0657a121799675263c62/unity_devkit-0.3.4-py3-none-any.whl", hash = "sha256:ae0cf096e4b992965db1a985838bae5d7482bcf71a37494e95ac5e6583db77e6", size = 18957, upload-time = "2026-10-22T16:09:19.739Z" },
+    { url = "https://files.pythonhosted.org/packages/12/cf/176f80c33ca877de4a5a3ac43113f36e23bb80527d3562d7372c3ac54e22/unity_devkit-0.3.6-py3-none-any.whl", hash = "sha256:c2d64e34162bdb9502137cac1bcb5d89402d4eb7d7e446c857bbf12fe97d17b2", size = 20683, upload-time = "2026-12-09T19:14:02.033Z" },
 ]
 
 [[package]]
