@@ -21,6 +21,19 @@ namespace Placeframe.Client
 
         private IControl ui;
 
+        private static readonly string[] LogcatTagFilters =
+        {
+            "UsbHostManager:V",
+            "UsbDeviceManager:V",
+            "UsbService:V",
+            "UsbAccessory:V",
+            "UsbHostController:V",
+            "UsbPortManager:V",
+            "UsbDescriptorParser:V",
+            "OkHttpH2:V",
+            "*:S"
+        };
+
         protected override void InitializeState(AppState state)
             => state.Initialize(
                 Settings.DefaultObservationContext,
@@ -39,7 +52,7 @@ namespace Placeframe.Client
 #endif
             });
 #if !UNITY_EDITOR && UNITY_ANDROID
-            LogcatRelay.Start();
+            LogcatRelay.Start(LogcatTagFilters, ForwardLogcatLine);
 #endif
             sceneReferences.Initialize();
 
@@ -63,6 +76,14 @@ namespace Placeframe.Client
             SettingsManager.Initialize();
             ui = AppUI();
             CaptureController.Initialize();
+        }
+
+        private static void ForwardLogcatLine(string level, string tag, int pid, string message)
+        {
+            if (level == "E" || level == "F" || level == "A")
+                Log.Error(LogGroup.Android, "logcat tag={Tag} level={Level} pid={Pid} {Message}", tag, level, pid, message);
+            else
+                Log.Info(LogGroup.Android, "logcat tag={Tag} level={Level} pid={Pid} {Message}", tag, level, pid, message);
         }
 
         void OnDestroy()
