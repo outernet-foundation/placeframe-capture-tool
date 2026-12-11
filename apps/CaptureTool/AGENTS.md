@@ -91,8 +91,8 @@ Unity 6 project for the phone-side Capture Tool. The Capture Tool talks to the Z
 
 ## Granting READ_LOGS for the logcat -> Loki relay
 
-- `LogcatRelay` (`Assets/Scripts/LogcatRelay.cs`) tails Android's logcat in a background thread. `LogcatRelay` forwards filtered lines (USB / accessory framework tags) through Serilog into the existing Loki sink. Phone-side diagnosis of `UsbHostManager` / `UsbDeviceManager` decisions therefore does not require swapping the debug cable.
-- The reader runs unconditionally, but the kernel only exposes other processes' lines to apps holding `android.permission.READ_LOGS`.
+- The relay is `Outernet.Logging.LogcatRelay` in the `org.outernet.logging` package (placeframe repo). `App.LogcatTagFilters` and `App.ForwardLogcatLine` in `Assets/Scripts/Capture/App.cs` hold the app-side filter list and forwarding. Filtered lines (USB / accessory framework tags) flow through Serilog into the existing Loki sink. Phone-side diagnosis of `UsbHostManager` / `UsbDeviceManager` decisions therefore does not require swapping the debug cable.
+- The package doc (`packages/unity/Logging/AGENTS.md` in placeframe) owns the relay's constraints: READ_LOGS semantics, the echo-drop, and the reader-thread dispatch.
 - READ_LOGS is `signature|privileged|development`. Install-time grant is impossible. The `development` flag lets `pm grant` satisfy the permission at runtime —
 
 ```
@@ -103,9 +103,8 @@ adb shell pm grant com.outernet.captureapp android.permission.READ_LOGS
 - Builds are signed with the repo keystore. Updates therefore replace in place rather than forcing the uninstall that would remove the grant.
 - Without the grant the relay still runs, but the relay's Loki output is limited to this app's own log lines. Serilog already captures the app's own log lines by other means — practical signal zero.
 - To verify after a session, query Loki for the app's `logGroup="Android"` lines. If the lines are non-empty and show `Pid` values that aren't the app's own, the grant is in place and framework events are flowing.
-- `LogcatRelay.TagFilters` holds the tag whitelist. Extend the whitelist (or relax it to `*:V`) only when a specific debugging session needs more. Raw `*:V` is much more verbose than Loki's per-tenant ingestion burst comfortably handles.
+- `App.LogcatTagFilters` in `Assets/Scripts/Capture/App.cs` holds the tag whitelist. Extend the whitelist (or relax it to `*:V`) only when a specific debugging session needs more. Raw `*:V` is much more verbose than Loki's per-tenant ingestion burst comfortably handles.
 - The `OkHttpH2` tag carries OkHttp's HTTP/2 frame trace. `AoaAccessoryClient`'s static initializer pipes `okhttp3.internal.http2.Http2`'s JUL logger to logcat under the `OkHttpH2` tag.
-- `AndroidJavaProxy` dispatches from the Java background reader thread. Serilog and the Loki sink are thread-safe. The relay therefore never marshals to the main thread.
 
 ## Reading phone-side logs from Loki
 
