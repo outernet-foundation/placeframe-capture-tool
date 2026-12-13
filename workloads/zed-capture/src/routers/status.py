@@ -22,10 +22,6 @@ def _read_version() -> str:
 _VERSION = _read_version()
 
 
-# Disk free bytes exceeds int32 on modern storage; force int64 in the OpenAPI
-# schema so generated clients (notably openapi-generator's C#) emit `long`.
-# Must go through Pydantic `Field(json_schema_extra=...)` — Litestar's OpenAPI
-# generator reads that path but ignores `pydantic.WithJsonSchema` markers.
 Int64 = Annotated[int, Field(json_schema_extra={"format": "int64"})]
 
 

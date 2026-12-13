@@ -6,11 +6,6 @@ using UnityEngine;
 
 namespace Placeframe.Client
 {
-    // okhttp ResponseBody.byteStream() is not safe to call repeatedly
-    // (each call wraps the source in a fresh InputStream that races on
-    // shared state) — the Java side extracts it once into bodyStream. The
-    // read and close entry points are passed in so both the AOA and the
-    // internet channel bind the wrapper to their own Java class.
     internal sealed class JavaInputStreamWrapper : Stream
     {
         private readonly AndroidJavaObject response;

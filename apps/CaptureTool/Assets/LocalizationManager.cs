@@ -18,11 +18,6 @@ namespace Placeframe.Client
         {
             _cameraProvider = cameraProvider;
 
-            // VisualPositioningSystem.Initialize composes the authenticated API client from the
-            // discovered server URL plus the handler AuthManager built, so it can only run after
-            // a successful login. Initialize throws on a second call, so only the first login
-            // initializes it; a same-server re-login keeps the existing client (its handler
-            // refreshes tokens on its own).
             _authSubscription = App.state.authStatus.Subscribe(status =>
             {
                 if (status != AuthStatus.LoggedIn || _visualPositioningSystemInitialized)

@@ -1,52 +1,52 @@
 # placeframe-capture-tool
 
-The capture tier of [Placeframe](https://github.com/outernet-foundation/placeframe), extracted as a standalone repo: the phone-side Unity CaptureTool app and the ZED-box appliance (zed-capture service, AOA bridge/gateway, box observability). One repo, not a phone/box pair — the AOA tether couples them, and `PlaceframeZedCaptureClient`'s only consumer stays co-located. placeframe remains the server stack; the two repos join via registry pins — `placeframe-common`/`placeframe-core` from PyPI and the `org.outernet.placeframe*` Unity packages from npm, all at exact prerelease versions — while the zed-capture client never crosses the repo boundary (consumed via `file:`, never published).
+The capture tier of [Placeframe](https://github.com/outernet-foundation/placeframe): the phone-side Unity CaptureTool app plus the box. The box is the ZED-box appliance (zed-capture service, AOA bridge/gateway, box observability). placeframe remains the server stack. The repos join via registry pins — `placeframe-common`/`placeframe-core` from PyPI and the `org.outernet.placeframe*` Unity packages from npm, all at exact prerelease versions. The zed-capture client stays intra-repo: consumed via `file:`, never published.
 
-## Commands
+## Agent-doc content law
 
-All from the repo root. The devkits (`boatyard`, `python-devkit`, `openapi-client-codegen`, `unity-devkit`) are PyPI dependencies of the dev group; github-actions-toolkit (the release/CI binding) is consumed only through `uses:` refs at a pinned full SHA, never installed or depended on (contract home: its `AGENTS.md`).
+Prose in any `AGENTS.md` is the home only of facts that are **expensive to re-derive**. Expensive means one of:
 
-- `uv run install-zed` — end-to-end SSH deploy of the box stack (see `scripts/AGENTS.md`). `--build` cross-compiles images locally instead of pulling from ghcr.
-- `uv run install --build --project CaptureTool` — build the APK and install it on the host-attached phone (the READ_LOGS grant is manual — see the app's AGENTS). `uv run build-unity --project CaptureTool --build AndroidMobile` for a build-only sanity check.
-- `uv run boatyard build --targets zed-capture --targets aoa-bridge --targets aoa-gateway` — bake the arm64 box images per the root `boatyard.yml` build declarations, `repository` + `base_images` + `platforms` (boatyard; `--push` is the CI shape). Needs QEMU + buildx on non-arm64 hosts.
-- `uv run openapi-client-codegen --config openapi-client-codegen.yaml` — regenerate the zed-capture C# client from the service's OpenAPI spec. Needs Java 11+ on PATH.
-- `uv run preflight-python` — the full check battery CI runs (sync, ruff, basedpyright, deptry, lock checks, pytest). CI's preflight job runs it then `uv run openapi-client-codegen --config openapi-client-codegen.yaml --check` (the staleness gate — regenerates and fails if the spec or generated client differs from the committed tree).
-- Quick checks: `uv run ruff check .`, `uv run basedpyright`, `uv run pytest` (zed tests run against the stub; no camera needed).
+- **Wall-clock** — re-deriving requires running something: measurements, breakage observations, bring-up-and-observe. A guess-wrong gotcha ("don't do X, it breaks Y" — discovery means causing the break) counts.
+- **External search** — the answer lives outside the repo: tool/library behavior, version-specific upstream facts, cross-repo facts. Written conditionally ("as of ZED SDK …").
 
-**Codegen commit hygiene**: regenerated artifacts under `packages/generated/` and `workloads/zed-capture/openapi.json` live in their own dedicated commit, message exactly `Run generate-clients` — no body, no rationale.
+Everything else dies. Reading this repo — `ls`, grep, `--help`, a test run, git log, the code itself — is free, and effort-of-attention is not cost. That includes design rationale: "we chose X because Y" where Y is thinkable reasoning is free to re-derive, and rot-resistance is not retention-justification. Before documenting a procedure, check whether a surface already serves it — a CLI verb, an API, a console, a code comment — prose that mirrors a surface is an unvalidated cache that rots and then hallucinates the better path it displaced. If knowledge is valuable and no surface holds it, the design owes you an organ, not a paragraph.
 
-## Branches and release
+**Form**: atomic bullets — one load-bearing fact per bullet, with its conditional and its breakage consequence. The test is fact-count, not bytes: a long bullet holding one rule with its mechanism is fine; a bullet fusing several facts splits. Transition sentences, procedural step-ordering prose, and restated consequences are connective tissue — they die.
 
-`main` = release (default branch), `dev` = working. Four workflow files split by triggering event (contract home: github-actions-toolkit's `AGENTS.md`). `integrate.yml` (PR to `dev` + dispatch) composes the toolkit's reusables: `mirror-images` → `preflight` → `build-unity` ∥ `build-docker` → `release-pr-builds`. The unity legs run `build-unity` inside `unityci/editor` containers on hosted runners, version-stamped by the binding's matrix verb; the docker legs fan out per boatyard's `docker-build-matrix`, each leg shelving its own digest-manifest shard; `preflight` runs `lint-workflows`, `validate-release-plan`, and `scripts/preflight.py` (the python battery, then the openapi-client staleness gate). `release.yml` (push to `main`/`dev`, concurrency queues without cancel) delivers via the release composite: `channel: dev` cuts the `dev-{count}` published prerelease (app builds + built-image table) — no packages publish, the zed-capture client is intra-repo — and `channel: stable` cuts the CalVer CaptureTool release with the APK and image table pulled from the ghcr builds shelf, then sweeps the `dev-*` releases. `merge-gate.yml` is the bors-model lander, woken only by the `ready-to-merge` label; its merge sweeps the PR's `pr-{N}-*` releases and promotes the landed PR's unity-library cache onto the dev tag (the gate job carries `packages: write` for the promotion — the merge-bot App holds no packages grant). `cleanup-pr-releases.yml` (PR closed unmerged) removes an abandoned PR's releases. The devkits are PyPI dependencies, so their verbs run inline as `uv run` against the synced workspace, version-sourced by `uv.lock`.
+**Phrasing**: simplified technical English. Give each sentence one fact and at most 25 words. Use the active voice and name the actor. Replace every ambiguous pronoun with the noun it means. Use one term for each concept, and use that term everywhere. Use literal verbs, not idioms or metaphors. Use the present tense for present law. Keep identifiers, paths, error strings, measurements, and quoted material verbatim.
+
+**Subsystem law lives in the doc, not in code block comments.** A comment is a single-line note explaining its specific site; a multi-paragraph comment holding subsystem law (how it must behave, what breaks if changed) belongs in the co-located `AGENTS.md`, and no doc points at a code comment as its source of truth — that is a two-hop cache outside the doc corpus's review discipline.
+
+This law mirrors `/pulsar/AGENTS-SHARED.md`'s canonical statement (this repo's copy exists because non-sandbox agents don't load that file) — amend all copies in one sitting.
+
+## Constraints
+
+- **Codegen commit hygiene**: regenerated artifacts under `packages/generated/` and `workloads/zed-capture/openapi.json` live in their own dedicated commit with message exactly `Run generate-clients` — no body, no rationale.
+- The box build set is the closure over declared edges: each image is declared by its workload file's `outernet.internal/dockerfile` annotation under `stack/score/`. A Dockerfile nothing declares is silently not built.
+- `ALPINE_IMAGE` (barrier) and `CADDY_IMAGE` (edge) are boatyard-owned pin names: they enter `boatyard.lock.yml` through `owned_images`, never `base_images` — boatyard's config validation rejects them in `base_images`. This repo's gateway caddy base is `AOA_GATEWAY_IMAGE`.
+- The compose renderings under `stack/generated/compose/` are a byproduct nothing consumes on the box — `install-zed` builds and ships images directly.
+- After a placeframe release, repin each registry pin deliberately to the newest prerelease.
+- Observability stock-image pinning and the mirror namespace: home is `scripts/AGENTS.md`.
 
 ## Contracts
 
 | Contract | Boundary | Home |
 |---|---|---|
 | Capture tar (`rig*/frames.csv` + stereo JPEGs + factory calibration) | box → placeframe reconstructor, **cross-repo** | wire types in `placeframe-core` (placeframe repo, PyPI-pinned) |
-| zed-capture REST API | box → phone, field-deploy; committed `openapi.json` is the compat gate | this repo (spec + generated client) |
-| AOA transport (h2c prior-knowledge over accessory FD → 127.0.0.1:9000) | phone ↔ box, field-deploy | this repo (`workloads/aoa-bridge` + phone handler) |
-| Log drain (box-clock semantics, restamp at push boundary) | box → phone intra-repo; ingestion edge **cross-repo** | split: box-clock/restamp here; ingestion edge in placeframe |
+| Log drain (box-clock semantics, restamp at push boundary) | box → phone; ingestion edge **cross-repo** | split: box-clock/restamp here; ingestion edge in placeframe |
 
-**Compat policy (paired versions)**: a change to any shared surface (zed-capture API, AOA transport, log-drain semantics) ships phone and box together as a matched pair; mismatches are unsupported, not engineered against, and there is no additive-only CI gate. Phone-only changes never require a box update. One authoritative home per contract, referenced — never duplicated — by subsystem docs.
-
-## Workspace shape
-
-`uv` workspace: `workloads/zed-capture` (service `zed`), `workloads/aoa-bridge`, `scripts`. `zed` and `scripts` source `placeframe-common`/`placeframe-core` from PyPI at exact prerelease pins, and the phone app's `org.outernet.placeframe*` Unity packages from npm the same way — after a placeframe release, repin each deliberately to the newest prerelease. No `[tool.uv.sources]` beyond the local `scripts` member: every remaining dependency resolves from PyPI.
-
-Box observability (loki/alloy) consumes **stock mirror images** declared in the root `boatyard.yml` `base_images` as upstream-native refs (`LOKI_IMAGE`/`ALLOY_IMAGE`; boatyard derives the org-mirror spelling by prefix injection from the default mirror prefix) and pinned via `boatyard.lock.yml` (per-arch arm64 manifest digests under `images.<NAME>.platforms.linux/arm64`, regenerated by `uv run boatyard lock`), mounted with compose `configs:` — no wrapper images exist here. The build set is the closure over declared edges: each box image is declared by its workload file's `outernet.internal/dockerfile` annotation under `stack/score/` (`zed-capture`, `aoa-bridge`, `aoa-gateway`, selected through the `zed`/`aoa` service groups), and a Dockerfile nothing declares is silently not built. The compose renderings under `stack/generated/compose/` are the declaration's byproduct (regenerated by `uv run boatyard generate-score`, committed as `Run generate-score`); CI's publish-compose leg publishes them as bundles — nothing consumes them on the box, where `install-zed` builds and ships images directly. The barrier pin is boatyard-owned (`ALPINE_IMAGE` rides `owned_images` into the lock, never `base_images`), and the aoa-gateway's caddy base is `AOA_GATEWAY_IMAGE` (`CADDY_IMAGE` is the reserved edge-pin name). The mirror namespace is org-shared; CI's `mirror-images` job (boatyard's `mirror` verb) populates it from the same declarations before every build. `boatyard.lock.yml` carries the `merge=ours` git attribute.
+**Compat policy (paired versions)**: a change to any shared phone↔box surface ships phone and box together as a matched pair. Mismatches are unsupported, not engineered against. There is no additive-only CI gate. Phone-only changes never require a box update.
 
 ## Sandbox notes (COI)
 
-- Toolchain uv may predate the repo pin (0.12.15): use `~/.local/bin/uv` and invoke venv entry points as `env -u UV_PYTHON PATH="$HOME/.local/bin:$PATH" .venv/bin/<cmd>`. Capture exit codes explicitly; never pipe through `tail`.
-- **No pushes from the sandbox** — the App token is read/PR-write only. Commit locally, hand branch + SHA to the operator.
-- Never `gh run watch` (rate limit); single `gh run view` calls with manual waits.
-- Java (JDK 11+) must be on PATH for codegen — `sudo apt-get install -y default-jre-headless` if the spec dump stage fails.
-- `docker compose` for the rig is only ever rendered (`docker compose config` in a scratch dir) — never `up`'d from the repo; the box is deployed exclusively via `install-zed`.
+The COI-sandbox environment facts (repo mounts, GPU passthrough, token capability boundary, push-handoff protocol, uv/Unity invocation guards) live in `/pulsar/AGENTS-SHARED.md`.
+
+- Toolchain uv may predate the repo pin (`0.12.15`): use `~/.local/bin/uv` and invoke venv entry points as `env -u UV_PYTHON PATH="$HOME/.local/bin:$PATH" .venv/bin/<cmd>`. Capture exit codes explicitly; never pipe through `tail`.
+- Never `docker compose up` the rig from the repo — the box is deployed exclusively via `install-zed` (compose is only ever rendered).
 
 ## Subsystem docs
 
-- `apps/CaptureTool/AGENTS.md` — the phone app, AOA HTTP path, Unity invocation.
+- `apps/CaptureTool/AGENTS.md` — the phone app: AOA/internet HTTP paths, capture lifecycle, Android testing seams.
 - `workloads/zed-capture/AGENTS.md` — the capture service actor, box constraints, `frames.csv` schema.
-- `workloads/aoa-bridge/AGENTS.md` — the USB accessory handshake daemon.
+- `workloads/aoa-bridge/AGENTS.md` — the USB accessory handshake bridge.
 - `scripts/AGENTS.md` — `install-zed` and the box deploy constraints.

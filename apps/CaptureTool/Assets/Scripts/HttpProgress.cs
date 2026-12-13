@@ -249,9 +249,6 @@ namespace Placeframe.Client
             webRequest.Method = request.Method.Method;
             webRequest.AllowWriteStreamBuffering = false;
             webRequest.AllowAutoRedirect = true;
-            // Uploads are long by design and governed by progress reporting, the upload foreground
-            // service, and cancellation; every other request gets a response-header deadline and a
-            // stream-stall deadline so a silently dead connection fails in seconds.
             webRequest.Timeout = isUpload ? Timeout.Infinite : ResponseHeaderTimeoutMs;
             webRequest.ReadWriteTimeout = isUpload ? Timeout.Infinite : StreamStallTimeoutMs;
 

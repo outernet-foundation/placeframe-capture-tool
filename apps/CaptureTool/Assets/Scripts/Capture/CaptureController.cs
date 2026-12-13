@@ -23,8 +23,7 @@ namespace Placeframe.Client
         private static float captureIntervalSeconds = 0.5f;
         private static readonly TimeSpan idleRefreshInterval = TimeSpan.FromSeconds(5);
 
-        // Timer ticks to skip after a blocked poll: 9 skips at the 0.5s cadence polls a
-        // stranded reconstruction every 5 seconds instead of every 0.5
+        // timer ticks to skip after a blocked poll: 9 skips at the 0.5s cadence polls every 5s
         private const int BlockedPollSkips = 9;
         private static readonly Dictionary<Guid, int> _blockedPollSkips = new();
 
@@ -325,9 +324,7 @@ namespace Placeframe.Client
             catch (Exception exception)
             {
                 Log.Error(LogGroup.Capture, exception, "StopCapture failed");
-                // A failed stop most likely means the capture is still running; return to
-                // Capturing so the operator can retry. If the box already has no active
-                // capture, fall back to Idle so the UI doesn't wedge.
+                // failed stop most likely means still running: Capturing to retry, Idle so the UI doesn't wedge
                 var stillRunning = deviceType == DeviceType.Zed && App.state.zedStatus.value == ZedStatusKind.Recording;
                 App.state.captureStatus.value = stillRunning ? CaptureStatus.Capturing : CaptureStatus.Idle;
             }

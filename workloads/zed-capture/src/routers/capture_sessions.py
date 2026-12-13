@@ -20,12 +20,6 @@ else:
 
 CAPTURES_DIRECTORY = pathlib.Path.home() / "captures"
 
-# Recording artifacts (rig0/, frames.csv, manifest.json, *.svo2) live in
-# CAPTURES_DIRECTORY / <id>/ and are write-once after stop_capture finishes.
-# Mutable metadata (operator-chosen name + recorded_at) lives outside that
-# directory in CAPTURES_DIRECTORY / <id>.meta.json, so the tar payload remains
-# immutable and its on-disk size matches the Content-Length declared by the
-# static-file response for every byte.
 META_SUFFIX = ".meta.json"
 TAR_SUFFIX = ".tar"
 
@@ -67,10 +61,6 @@ zed = Zed(CAPTURES_DIRECTORY)
 
 @post("/start")
 async def start_capture(data: StartCaptureRequest) -> UUID:
-    # Camera open is ~4s of synchronous work waiting on the actor-thread Future.
-    # Off-loading to a worker thread keeps the event loop free so concurrent
-    # /status polls don't queue up and time out, which would otherwise flip the
-    # phone-side health monitor to Unreachable on every StartCapture.
     try:
         capture_id = await to_thread(zed.start_capture, data.capture_interval or DEFAULT_CAPTURE_INTERVAL)
     except InvalidStateException as e:

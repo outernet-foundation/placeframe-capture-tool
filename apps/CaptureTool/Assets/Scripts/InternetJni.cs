@@ -4,19 +4,10 @@ using UnityEngine;
 
 namespace Placeframe.Client
 {
-    // Strongly-typed wrappers over every JNI lookup into
-    // io.placeframe.android.InternetHttpChannel. The stringly-typed method
-    // and field names live here exactly once; call sites get compile-checked
-    // signatures and a single place to update when the Java contract changes.
     internal static class InternetJni
     {
         private static readonly AndroidJavaClass cls = new("io.placeframe.android.InternetHttpChannel");
 
-        // ReadChunk runs per-chunk in the download hot path and GetSentBytes
-        // runs on the upload progress poll, where AndroidJavaClass.CallStatic
-        // does a reflective signature lookup and emits two
-        // AndroidJNIHelper deprecation warnings per call. Raw JNI with cached
-        // method IDs avoids both.
         private static readonly IntPtr clsRaw = cls.GetRawClass();
         private static readonly IntPtr readChunkMethod =
             AndroidJNI.GetStaticMethodID(clsRaw, "readChunk", "(Ljava/io/InputStream;I)[B");

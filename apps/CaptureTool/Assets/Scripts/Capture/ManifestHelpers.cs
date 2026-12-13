@@ -5,10 +5,6 @@ namespace Placeframe.Client
 {
     public static class ManifestHelpers
     {
-        // The reconstructions.manifest column is a jsonb whose shape is owned by the repo
-        // Pydantic class core.reconstruction_manifest.Manifest ({options, metrics}). The
-        // OpenAPI generator surfaces it as Dictionary<string, Object> here, so we round-trip
-        // through JSON to recover the typed sub-payloads for the inspector views.
         public static ReconstructionOptions ExtractOptions(ReconstructionReadWithQueue reconstruction) =>
             ExtractTyped<ReconstructionOptions>(reconstruction, "options") ?? new ReconstructionOptions();
 

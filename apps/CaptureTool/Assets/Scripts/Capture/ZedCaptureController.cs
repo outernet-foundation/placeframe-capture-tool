@@ -27,8 +27,6 @@ using UnityEngine;
 using DeviceType = PlaceframeApiClient.Model.DeviceType;
 #endif
 
-// Pairs with AoaSocketFactory's socketIssued guard: that stops a concurrent socket from
-// corrupting the wire, this stops a concurrent request from being initiated at all.
 public sealed class ZedNotReachableException : Exception
 {
     public ZedNotReachableException()
@@ -74,16 +72,6 @@ public static class ZedCaptureController
 
 #else
 
-    // The ZED is the USB host; the phone is a USB accessory speaking the
-    // Android Open Accessory (AOA) protocol. The ZED-side aoa_bridge daemon
-    // performs the AOA handshake and forwards the accessory's bulk endpoints
-    // to localhost:9000 (the box-side aoa-gateway Caddy sidecar) as a
-    // transparent byte pipe — so this client speaks HTTP/2 cleartext
-    // (h2c, prior-knowledge) directly to the accessory FD with no TCP,
-    // no IP, no Android ConnectivityService involvement. The hostname in
-    // baseUrl is a placeholder for the Host header only; the request never
-    // resolves anywhere. The Caddy sidecar terminates h2c and reverse-proxies
-    // HTTP/1.1 to uvicorn on 127.0.0.1:9001 on the box.
     private const string baseUrl = "http://zed-box";
     private static readonly TimeSpan requestTimeout = TimeSpan.FromSeconds(600);
 
@@ -169,11 +157,8 @@ public static class ZedCaptureController
         await capturesApi.UpdateCaptureSessionAsync(captureId, new UpdateCaptureSessionRequest(name), cancellationToken);
     }
 
-    // Bound enumerate so refreshes don't stall on a long socket timeout when the
-    // ZED box is unreachable. An absent box is indistinguishable from an empty one.
     private static readonly TimeSpan enumerateTimeout = TimeSpan.FromSeconds(5);
 
-    // Returned on enumerate failure so a transient blip doesn't blank the menu.
     private static IReadOnlyList<LocalCapture> _lastEnumeration = Array.Empty<LocalCapture>();
 
     public static async UniTask<IEnumerable<LocalCapture>> EnumerateCaptures()

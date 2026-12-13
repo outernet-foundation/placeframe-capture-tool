@@ -1,7 +1,9 @@
 {
   "name": "CaptureTool",
-  "environment_config": "Assets/CaptureEnv.cs",
+  "entry": "Placeframe.Client.BuildEntry.Run",
   "platforms": {
-    "AndroidMobile": {}
+    "AndroidMobile": {
+      "render_pipeline": "Assets/Settings/URP-HighFidelity.asset"
+    }
   }
 }
