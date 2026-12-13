@@ -692,7 +692,7 @@
       }
     },
     "org.outernet.playerbuild": {
-      "version": "0.3.1",
+      "version": "0.3.5",
       "depth": 0,
       "source": "registry",
       "dependencies": {
