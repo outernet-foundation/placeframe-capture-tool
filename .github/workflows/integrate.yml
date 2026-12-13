@@ -17,20 +17,20 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: outernet-foundation/github-actions-toolkit/.github/workflows/mirror.yml@f2d576acbceeca8afb324152aad8e4928d5a769b
+    uses: outernet-foundation/github-actions-toolkit/.github/workflows/mirror.yml@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e
 
   preflight:
     needs: [mirror-images]
     permissions:
       contents: read
-    uses: outernet-foundation/github-actions-toolkit/.github/workflows/preflight.yml@f2d576acbceeca8afb324152aad8e4928d5a769b
+    uses: outernet-foundation/github-actions-toolkit/.github/workflows/preflight.yml@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e
 
   build-unity:
     needs: [preflight]
     permissions:
       contents: read
       packages: write
-    uses: outernet-foundation/github-actions-toolkit/.github/workflows/build-unity.yml@f2d576acbceeca8afb324152aad8e4928d5a769b
+    uses: outernet-foundation/github-actions-toolkit/.github/workflows/build-unity.yml@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e
     secrets:
       unity-email: ${{ secrets.UNITY_EMAIL }}
       unity-password: ${{ secrets.UNITY_PASSWORD }}
@@ -45,11 +45,11 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: outernet-foundation/github-actions-toolkit/.github/workflows/build-docker.yml@f2d576acbceeca8afb324152aad8e4928d5a769b
+    uses: outernet-foundation/github-actions-toolkit/.github/workflows/build-docker.yml@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e
 
   release-pr-builds:
     needs: [build-unity, build-docker]
     permissions:
       contents: write
       packages: read
-    uses: outernet-foundation/github-actions-toolkit/.github/workflows/release-pr-builds.yml@f2d576acbceeca8afb324152aad8e4928d5a769b
+    uses: outernet-foundation/github-actions-toolkit/.github/workflows/release-pr-builds.yml@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e

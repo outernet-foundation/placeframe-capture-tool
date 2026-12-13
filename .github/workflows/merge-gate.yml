@@ -14,6 +14,6 @@ permissions:
 
 jobs:
   merge-gate:
-    uses: outernet-foundation/github-actions-toolkit/.github/workflows/merge-gate.yml@f2d576acbceeca8afb324152aad8e4928d5a769b
+    uses: outernet-foundation/github-actions-toolkit/.github/workflows/merge-gate.yml@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e
     secrets:
       merge-bot-private-key: ${{ secrets.MERGE_BOT_APP_PRIVATE_KEY }}
