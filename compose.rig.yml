@@ -92,6 +92,9 @@ services:
   aoa-alloy:
     image: ${ALLOY_IMAGE:?err}
     network_mode: host
+    # Host daemon socket for config.alloy's docker stderr scrape.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     environment:
       LOKI_WRITE_ENDPOINT: http://127.0.0.1:3100/loki/api/v1/push
     command: run /etc/alloy/config.alloy --server.http.listen-addr=127.0.0.1:12345
