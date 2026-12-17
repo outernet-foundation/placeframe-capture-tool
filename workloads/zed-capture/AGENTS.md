@@ -140,8 +140,9 @@ The phone-side writer is `CaptureManager.cs` in placeframe's npm-published Unity
 ## Reading box-side logs from Loki
 
 - Box logs reach the box-side Loki `aoa-loki` (`127.0.0.1:3100`) via OTLP to `aoa-alloy` and carry the label `service_name="zed-capture"`.
+- `aoa-alloy` also scrapes every box container's stderr through docker discovery and relabels the container name (compose index stripped) into `service_name`; the scrape drops `zed-capture` because logger-conf already mirrors its stderr to OTLP, so its logs do not land twice.
 - `src/logging_config.py` installs the three on-box handlers (stderr → `docker logs`, OTLP, a rotating local `/var/log/zed-capture/app.jsonl`).
-- `print()` calls and native ZED SDK stderr (e.g. `NvVideo:` lines) bypass `logging` entirely and reach only `docker logs`.
+- `print()` calls and native ZED SDK stderr (e.g. `NvVideo:` lines) bypass `logging` entirely; they reach `docker logs` and, through `aoa-alloy`'s docker scrape, box-Loki.
 - The app drains the stream to the backend Loki via `LogDrainController` (box-time paging and restamp: see "Treat the box's wall clock as untrusted end-to-end").
 - The drained stream in backend Loki is empty while the app is not draining.
 - The ingestion edge and everything past the ingestion edge belong to placeframe (cross-repo): read the drained stream in placeframe's Grafana or with placeframe's `loki-query` tool, not from this repo.
