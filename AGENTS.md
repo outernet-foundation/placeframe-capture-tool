@@ -28,6 +28,14 @@ This law mirrors `/pulsar/AGENTS-SHARED.md`'s canonical statement (this repo's c
 - After a placeframe release, repin each registry pin deliberately to the newest prerelease.
 - Observability stock-image pinning and the mirror namespace: home is `scripts/AGENTS.md`.
 
+## Docs tier
+
+- **The README's home fact is the runnable demonstration:** depth defers, demonstration never defers.
+- **Docs examples are executable or generated, never hand-typed.**
+- **The placement law is binding across repos:** the docs repo owns system-level content — the funnel (deploy, test-drive, capture, validate, integrate), concepts, platform reference including the capture-tar wire contract, the version compatibility matrix, the ecosystem catalog, and operations; each client repo keeps a router README and documents itself beyond that; client content that outgrows its funnel section graduates to its own repo and leaves a catalog link.
+- The capture-tool README is a router: what the app is, where the APK comes from, links into the docs site, and build-from-source.
+- The app walkthrough's home is the Capture section of the docs repo, not this repo.
+
 ## Contracts
 
 | Contract | Boundary | Home |
