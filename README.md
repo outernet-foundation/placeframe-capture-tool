@@ -1,16 +1,16 @@
 # Placeframe Capture Tool
 
-The capture tool for [Placeframe](https://github.com/outernet-foundation/placeframe): a Unity Android app for capturing and submitting map data to a Placeframe backend, and for validating reconstructed localization maps by localizing against them.
+The capture tool for [Placeframe](https://github.com/outernet-foundation/placeframe) is a Unity Android app for capturing and submitting map data to a Placeframe backend, and for validating reconstructed localization maps by localizing against them.
 
 ## Getting the App
 
-Download the APK from the [releases list](https://github.com/outernet-foundation/placeframe-capture-tool/releases). Use the full list, not GitHub's latest view: the latest view excludes prereleases, and the prerelease channel is the real channel until a stable line is cut, so the latest view points at builds the channel has moved past.
+Download the APK from the [releases list](https://github.com/outernet-foundation/placeframe-capture-tool/releases). Use the full list rather than GitHub's latest view. The latest view excludes prereleases, and until a stable line is cut the prerelease channel is the real channel, so the latest view points at builds the channel has moved past.
 
-You will need an ARCore-compatible Android phone, and a Placeframe backend deployment to point the app at (see the [Deployment section of the docs](https://outernet-foundation.github.io/placeframe-docs/Deployment/)).
+You will need an ARCore-compatible Android phone and a Placeframe backend deployment to point the app at (see the [Deployment section of the docs](https://outernet-foundation.github.io/placeframe-docs/Deployment/)).
 
 ## Using It
 
-With the app, you capture your environment, submit the capture for localization map reconstruction, and validate the finished map by localizing against it. The step-by-step walkthrough — logging in, capturing, submitting, and watching the point cloud track — lives in the [Capture section of the docs](https://outernet-foundation.github.io/placeframe-docs/Capture/capture-tool/), not here.
+With the app, you capture your environment, submit the capture for localization map reconstruction, then validate the finished map by localizing against it. The step-by-step walkthrough (logging in, capturing, submitting, and watching the point cloud track) lives in the [Capture section of the docs](https://outernet-foundation.github.io/placeframe-docs/Capture/capture-tool/), not here.
 
 ## Building from Source
 
@@ -34,6 +34,6 @@ uv run build-unity --project CaptureTool --platform AndroidMobile
 
 ## Acknowledgements
 
-Built in association with [The Outernet](https://outernet.nyc), and made possible by a generous donation from The Robert Halper Foundation.
+Built in association with [The Outernet](https://outernet.nyc) and made possible by a generous donation from The Robert Halper Foundation.
 
-Powered by [epjecha](https://github.com/epjecha)'s awesome [Stateful](https://github.com/epjecha/StatefulUnity), [ObserveThing](https://github.com/outernet-foundation/ObserveThing), and [Nessle](https://github.com/outernet-foundation/Nessle) Unity packages, for reactive state management and declarative UI in Unity.
+Powered by [epjecha](https://github.com/epjecha)'s awesome [Stateful](https://github.com/epjecha/StatefulUnity), [ObserveThing](https://github.com/outernet-foundation/ObserveThing), and [Nessle](https://github.com/outernet-foundation/Nessle) Unity packages, which provide reactive state management and declarative UI in Unity.
